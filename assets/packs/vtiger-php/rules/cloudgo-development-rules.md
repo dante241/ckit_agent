@@ -105,6 +105,22 @@ No hook enforces this — check it yourself before finishing and when reviewing.
 - **Data** = `<Module>_Data_Helper`, or the domain's Repository: the only place with SQL. Glue never calls Data directly.
 - A request that names a glue file ("fix it in the handler / action") still puts the rule in Business; the glue file gets at most the call.
 
+Request → module. A request rarely names a file or a URL; start from what it does give:
+
+| The request gives | First step |
+|---|---|
+| MR number | the MR diff (`mr://<iid>/diff`) lists the files; no location search |
+| Ticket number or title | the `[Area - Screen]` tag and the screen names are business terms → term lookup below |
+| Screenshot | a label visible in it → `grep -rlF '<label>' languages/vn_vn/` (file name = module), then the tpl that prints that key |
+| Business term only | term lookup below |
+| Error text or log line | the file and line in the trace |
+
+Term lookup: `displayNameVn` in `include/Extensions/CustomModules.php`, then `grep -rlF '<term>' languages/vn_vn/`. Terms in daily use that are not the module's label:
+
+- Chathub, tin nhắn, hội thoại, bình luận Facebook/Zalo, Zalo OA, fanpage → `modules/CPSocialIntegration/` (screens: `tpls/Social*.tpl` + `resources/Social*`), business in `domains/Social/` and the module's `helpers/`, inbound `include/Webhooks/{Facebook,Zalo,IndividualZalo}Connector.php`. Not `CPNotifications` (bell notifications), not `ModComments` (comments on a CRM record).
+- KH thô, Data thô → `CPTarget` · Tài khoản tiền → `CPAssetAccount` · Form Zalo Ads → `CPZaloAdsForm`
+- Tổng đài, Call Center → `modules/PBXManager/` + `include/Webhooks/<Vendor>Connector.php` · Lập lịch cron → `modules/Settings/CronTasks/` · Hàng đợi → `modules/CPQueue/Jobs/`
+
 Trigger → glue file (the dispatcher `includes/main/WebUI.php` is encoded, so this mapping cannot be read from code):
 
 | Trigger | Glue file |
@@ -117,5 +133,13 @@ Trigger → glue file (the dispatcher `includes/main/WebUI.php` is encoded, so t
 | `api/IntegrationAPI/<Platform>/<action>`; `api/<Name>Api.php` | `include/Webservice/<Platform>ApiHandler.php`; `include/Webservice/<Name>ApiHandler.php` |
 | Scheduler | `vtiger_cron_task.handler_file` → `cron/modules/<M>/<Name>.service` |
 | Button or form in the browser | `modules/<M>/resources/<View>.js` (custom view) or `layouts/v7/modules/<M>/resources/<View>.js` (core view) → `app.request.post({module, action, mode})` → the action row above |
+| Core List / Detail / Edit screen | `layouts/v7/modules/<M>/<Name>.tpl`, fallback `layouts/v7/modules/Vtiger/`; extra tpl and js of the form in `modules/<M>/custom/{EditView,DetailView}.php` (`$displayParams`) |
+| Open or export a report | `vtiger_report.custom_handler_file` → `modules/Reports/custom/<Name>ReportHandler.php` |
+| Queue job | `modules/CPQueue/Jobs/<Name>.php` |
+| Call out to an external platform | `modules/CP<X>Integration/channels/<Channel>.php` |
 
-Other locations: shared utilities `include/utils/` · downloaded PHP libs `libraries/` (strip LICENSE/examples/demo) · shared CSS/JS libs `resources/`.
+Older business code also sits in `<Module>_*_Model` classes and `include/utils/<X>Utils.php`; when the call chain ends there, change it there.
+
+A change is rarely one file. Screen change: `resources/<View>.js|css` + `tpls/<View>.tpl` + both `languages/` files. Backend change: the glue file + its helper. New column: the field register or a migration.
+
+Other locations: downloaded PHP libs `libraries/` (strip LICENSE/examples/demo) · shared CSS/JS libs `resources/`.
