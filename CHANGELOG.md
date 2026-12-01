@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.71] - 2026-12-01
+
 ### Changed
 - **`codebase-memory-mcp` and `serena` are off by default.** `harness` no longer registers them as omp MCP servers, and upgrading removes the entries an earlier ckit wrote from `~/.omp/agent/mcp.json` (old file kept as `mcp.json.bak`; an entry you edited yourself stays). `8sync harness mcp <name> on` registers one again and `off` removes it; bare `8sync harness mcp` shows both. The choice lives in `~/.config/8sync/mcp.toml`, and `disabledServers` still wins over it. The `codebase-memory-mcp` binary is still installed and indexed, because the dashboard's Codegraph page reads it.
 - **Bundled skills, commands and the `vtiger-php` pack explore code with codegraph alone.** `/auto`, `/cook`, `/feature`, `/pull-now`, the `feature` skill and the pack's `fix` skill name `codegraph query|node|callers|callees|impact` where they used to name serena or codebase-memory-mcp tools.
