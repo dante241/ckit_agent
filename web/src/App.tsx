@@ -941,21 +941,23 @@ function BenchPage() {
       {isFetching && !data ? <Loading rows={5} /> : null}
       {data ? (
         <>
-          {data.spine_advice ? (
+          {data.recall_advice ? (
             <div className="card list">
-              <div className="row"><span className="tag warn">spine</span><span>{data.spine_advice}</span></div>
+              <div className="row"><span className="tag warn">recall</span><span>{data.recall_advice}</span></div>
             </div>
           ) : null}
           <div className="card list">
             <div className="row row-total">
-              <strong>Upfront <span className="muted">(paid every session)</span></strong>
+              <strong>Upfront <span className="muted">(what ckit adds to every session)</span></strong>
               <span className="pct mono">~{data.upfront} tok</span>
             </div>
             {seg("Force-load prefix", data.force_load_prefix)}
-            {seg(<>Memory spine <span className="muted">(agents/*.md)</span></>, data.spine_tok)}
+            {seg("APPEND_SYSTEM.md", data.append_system_tok)}
+            {seg(<>STATE recall <span className="muted">(hook: Current step + Next)</span></>, data.recall_tok)}
           </div>
           <div className="card list">
             <div className="row"><span>Deferred <span className="muted">(read only on trigger)</span></span><span className="mono">~{data.deferred} tok</span></div>
+            <div className="row"><span>Memory files <span className="muted">(agents/*.md, part of deferred)</span></span><span className="mono">~{data.memory_tok} tok</span></div>
             <div className="row"><span>Naive baseline <span className="muted">(all always-on upfront)</span></span><span className="mono">~{data.naive_tok} tok</span></div>
             <div className="row"><span>A2 progressive disclosure saved</span><span className="pct">{data.a2_saved_pct}%</span></div>
             <div className="row"><span>A1 stable-prefix (KV-cache)</span><span className={`tag ${data.a1_pass ? "ok" : "warn"}`}>{data.a1_pass ? "pass" : "fail"}</span></div>

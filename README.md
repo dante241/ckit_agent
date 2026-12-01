@@ -202,7 +202,7 @@ System packages (`pacman -Syu`) are **not** run automatically — you decide whe
 | `ckit harness add-local-model <path.gguf\|org/repo\|url> [name]` | Load a local **GGUF** through **mistral.rs** (Rust, memory-safe) → serve an OpenAI endpoint + register it as omp provider `local/<name>`. `list`/`rm <name>` to manage. Then `ckit ai --model local/<name>` |
 | `ckit harness add-model <provider/model> --url <baseUrl> [--key\|--api\|--ctx\|--max\|--vision\|--think]` | Register a **remote** model omp's fetched catalog lacks — or lists with null metadata (e.g. a brand-new `xai/grok-4.5`) — as a full custom provider in `~/.omp/agent/models.yml`, so it shows in `/model` and routes. `--url` required (omp rejects custom models without it); selector = `<provider>/<model>`. `list`/`rm <provider/model>` to manage. Coexists with the gateway + local-model blocks |
 | `ckit harness browser [fix\|status\|off]` | Point omp's Puppeteer browser control at a real system **Chromium** (`ungoogled-chromium-bin`, installs `/usr/bin/chromium`) instead of the bundled `chrome-headless-shell` — fixes browser control that renders but **can't reach the internet**. Exports `PUPPETEER_EXECUTABLE_PATH` + `BUN_CHROME_PATH` in zsh/bash/fish (idempotent). `off` reverts, `status` shows the wiring |
-| `ckit harness bench` | Measure the loop's context budget (upfront vs deferred tokens + KV-cache gate). Prints the upfront breakdown — prefix / CORE / memory-spine — and a spine advisory when the memory spine eats more than 50% of the upfront budget |
+| `ckit harness bench` | Measure the loop's context budget (upfront vs deferred tokens + KV-cache gate). Prints what ckit adds to every session — force-load prefix / `APPEND_SYSTEM.md` / the STATE recall the hook injects — and warns when STATE's `Current step` + `Next` are longer than the 4000 chars the hook injects |
 | `ckit harness audit` | Scan docs: stale paths / oversized / junk + churn (doc-hygiene) |
 | `ckit harness eval [--baseline] [--runs N]` | Run the quality task-suite through omp (incl. ticket-style multi-file bugs); the grader and hidden tests land only after the agent finishes. `--runs N` reports pass rate + flaky tasks; `--baseline` saves the reference |
 | `ckit harness toolstats` | SQLite tracker: optimizer rate (codegraph/cbm/serena) vs fallback (grep/read) + failures per tool |
@@ -279,7 +279,7 @@ The sidebar is grouped — every page reads **real data** (no mocks), and most p
 | Session | **State · Context** | Live plan (`agents/STATE.md`), real session token/compaction stats |
 | Configure | **Models · Skills · Memory · Rules** | Change the model per role/task (writes `models.toml` immediately) · filter + cycle tiers across the 37 skills · edit the 6 memory files (STATE/KNOWLEDGE…) · add/remove rules |
 | Runtime | **Engines · Codegraph · MCP · Submodules** | Engine status (codegraph/cbm/serena/mnemopi) · **codebase graph**: package call graph (elk) + 12 Leiden clusters + symbol search + caller/callee tracing · MCP servers · git submodules |
-| Quality | **Bench · Readiness · Team** | Run `harness bench` live — the page auto-loads with upfront breakdown meters (prefix / CORE / memory-spine) + a spine advisory · readiness gate · team roster |
+| Quality | **Bench · Readiness · Team** | Run `harness bench` live — the page auto-loads with upfront breakdown meters (prefix / APPEND_SYSTEM / STATE recall) + a warning when the recall is cut · readiness gate · team roster |
 | Discover | **Marketplace** | Browse + one-click install MCP servers & skills from the official registry, Smithery, Glama, and mcp.so |
 | Projects/Build | **Workspaces · Workflow** | Project switcher · pipeline builder for skills/subagents/tools (exports as an omp extension) |
 
@@ -287,7 +287,7 @@ The sidebar is grouped — every page reads **real data** (no mocks), and most p
 
 ![Models page — adaptive model routing per role, written to config immediately](docs/assets/dashboard-models.png)
 
-![Bench page — token-budget bench with upfront breakdown meters (prefix / CORE / memory-spine) + spine advisory](docs/assets/dashboard-bench.png)
+![Bench page — token-budget bench with upfront breakdown meters + recall warning](docs/assets/dashboard-bench.png)
 
 ![Marketplace page — browse + one-click install MCP servers & skills from official registry, Smithery, Glama, mcp.so](docs/assets/dashboard-marketplace.png)
 

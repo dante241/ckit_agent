@@ -12,6 +12,9 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Fixed
+- **`ckit harness bench` counts what really enters every session.** Upfront is now the force-load prefix, `APPEND_SYSTEM.md` and the STATE recall the hook injects (`Current step` + `Next`, at most 4000 chars). The six `agents/*.md` files moved to the deferred side: they are read only when the agent opens them. The old "memory spine is N% of upfront" advice is replaced by a warning when STATE's head is longer than what the hook injects, since the rest reaches no session. The dashboard Bench page shows the same breakdown.
+
 ## [0.1.72] - 2026-12-01
 
 ### Changed
