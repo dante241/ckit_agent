@@ -46,9 +46,19 @@ Migration header keeps `@create date YYYY-MM-DD HH:mm:ss` (skill `migration` + e
 - `$this->pquery($sql, $params)` — prepared SQL
 - `$this->createCronjob($name, $frequencySeconds, $moduleName, $handlerFile, $runBy = 'Cronjob')` — register cron job (`$handlerFile` = `.service` under `cron/modules/<Module>/`)
 - `$this->createPicklistValues($fieldName, $moduleName, $options, $idFieldName = '', $isOverride = false)` — add picklist values; `$isOverride = true` runs `DELETE FROM <picklist table>` first (wipes every existing value)
+- `$this->createSystemConfig($name, $block, $handleUrl, $allowNonAdmin = 0)` — add a Settings menu entry (`rule://settings-config-rules`)
 - Idempotent helpers: `isTableExists`, `isColumnExists`, `isIndexExists`, `addColumnIfMissing`, `addIndexIfMissing`, `dropIndexIfExists`
 
 Examples: skill `migration`.
+
+## Scope and Safety
+
+- A migration never creates a module field: fields come from `BlocksAndFieldsRegister.php` + Quick Repair (`rule://field-register-rules`). Use a migration for non-field tables, indexes, picklist values, cron rows, Settings menu entries, and the field attributes Quick Repair does not sync.
+- Re-runnable: guard with the idempotent helpers and return `self::UP_SUCCESS` when there is nothing left to do.
+- Set `$isRunBeforeQuickRepair = true` only when the field register depends on what this migration changes; picklist values need `false`, because Quick Repair creates the picklist table.
+- `down()` undoes `up()`, or returns `self::DOWN_NOT_SUPPORTED`.
+
+Exemplars: `2026.04.11.10.26.43_AddReportViewSharingTables.php` (tables), `2026.06.22.12.35.00_SyncZaloGroupInfoCron.php` (cron row).
 
 ## Return Codes
 

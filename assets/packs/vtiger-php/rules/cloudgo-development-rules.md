@@ -21,6 +21,14 @@ TTSR rules below auto-load on edit and are listed nowhere else; when coding OR r
 | `domain-composition-root` | `domains/Social/src/Social.php`, `domains/**/Channel/**/*Channel.php` |
 | `domain-tests` | `domains/**/tests/**/*.php` |
 | `migration-rules` | `modules/CPMigration/migrations/**` |
+| `action-rules` / `view-rules` | `modules/*/actions/*.php` / `modules/*/views/*.php` |
+| `helper-rules` | `modules/*/helpers/*.php`, `modules/*/models/*.php` |
+| `field-register-rules` | `modules/*/BlocksAndFieldsRegister*.php` |
+| `handler-rules` | `modules/*/handlers/*.php`, `modules/*/HandlersRegister.php` |
+| `cron-rules` | `cron/modules/**/*.service`, `modules/*/crons/*.php` |
+| `settings-config-rules` | `modules/Settings/Vtiger/views/*Config.php`, `modules/Settings/Vtiger/actions/Save*Config.php` |
+| `webhook-rules` | `include/Webhooks/*.php`, `include/EntryPoints/*.php` |
+| `report-rules` | `modules/Reports/custom/*.php` |
 | `api-connector-rules` (connector legacy) | `include/Webservice/**/*.php`, `modules/CP*Integration/**/*.php` |
 | `api-v1` (nhánh `feature/cloudgo-crm-api-v1`) | `include/Webservice/V1/**/*.php`, `include/Webservice/V1/**/*.md` |
 | `css-rules` | `**/*.css`, `**/*.tpl` |
