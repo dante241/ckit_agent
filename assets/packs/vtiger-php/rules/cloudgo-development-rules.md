@@ -115,11 +115,13 @@ Request → module. A request rarely names a file or a URL; start from what it d
 | Business term only | term lookup below |
 | Error text or log line | the file and line in the trace |
 
-Term lookup: `displayNameVn` in `include/Extensions/CustomModules.php`, then `grep -rlF '<term>' languages/vn_vn/`. Terms in daily use that are not the module's label:
+Term lookup: column 3 of `docs/knowledge/INDEX.md` §1 (module → knowledge file → Vietnamese label and everyday terms); not there → `displayNameVn` in `include/Extensions/CustomModules.php`, then `grep -rlF '<term>' languages/vn_vn/`. Terms in daily use that are not the module's label:
 
 - Chathub, tin nhắn, hội thoại, bình luận Facebook/Zalo, Zalo OA, fanpage → `modules/CPSocialIntegration/` (screens: `tpls/Social*.tpl` + `resources/Social*`), business in `domains/Social/` and the module's `helpers/`, inbound `include/Webhooks/{Facebook,Zalo,IndividualZalo}Connector.php`. Not `CPNotifications` (bell notifications), not `ModComments` (comments on a CRM record).
 - KH thô, Data thô → `CPTarget` · Tài khoản tiền → `CPAssetAccount` · Form Zalo Ads → `CPZaloAdsForm`
 - Tổng đài, Call Center → `modules/PBXManager/` + `include/Webhooks/<Vendor>Connector.php` · Lập lịch cron → `modules/Settings/CronTasks/` · Hàng đợi → `modules/CPQueue/Jobs/`
+
+Module known, change touches business behaviour (status, handler side effect, cross-module flow) → read that module's file from `docs/knowledge/INDEX.md` §1 first (§2 when several modules are involved): it holds rules, side effects and known traps the code does not state. Files, methods and callers come from `codegraph`, not from those files.
 
 Trigger → glue file (the dispatcher `includes/main/WebUI.php` is encoded, so this mapping cannot be read from code):
 
