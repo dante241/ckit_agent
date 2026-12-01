@@ -477,6 +477,46 @@ function boss(pi: ExtensionAPI, base: string) {
   /** Filters sent to /api/board/pms/search on top of "Của tôi" and the status preset. */
   type Flt = { statuses: string[]; project: string; priority: string; category: string; owner: string; view: string };
   const NO_FLT = (): Flt => ({ statuses: [], project: "", priority: "", category: "", owner: "", view: "" });
+  type Saved = Partial<Record<Tab, { flt: Flt; sort: Sort; labels: Record<string, string> }>>;
+  const filtersFile = join(homedir(), ".cache", "ckit", "pms-filters.json");
+  const SORTS: Sort[] = ["updated", "created", "due_asc", "due_desc"];
+  /** The saved filters, each tab checked field by field: a hand-edited or older file loads what still fits. */
+  function loadFilters(): Saved {
+    const out: Saved = {};
+    let raw: any;
+    try {
+      raw = JSON.parse(readFileSync(filtersFile, "utf8"));
+    } catch {
+      return out;
+    }
+    const str = (v: unknown) => (typeof v === "string" ? v : "");
+    for (const t of ["mine", "ticket", "task"] as Tab[]) {
+      const s = raw?.[t];
+      if (!s || typeof s !== "object") continue;
+      const f = s.flt ?? {};
+      out[t] = {
+        flt: {
+          statuses: Array.isArray(f.statuses) ? f.statuses.filter((x: unknown) => typeof x === "string") : [],
+          project: str(f.project),
+          priority: str(f.priority),
+          category: str(f.category),
+          owner: str(f.owner),
+          view: str(f.view),
+        },
+        sort: SORTS.includes(s.sort) ? s.sort : "updated",
+        labels: Object.fromEntries(Object.entries(s.labels ?? {}).filter(([, v]) => typeof v === "string")) as Record<string, string>,
+      };
+    }
+    return out;
+  }
+  function saveFilters(s: Saved) {
+    try {
+      mkdirSync(dirname(filtersFile), { recursive: true });
+      writeFileSync(filtersFile, `${JSON.stringify(s, null, 2)}\n`);
+    } catch {
+      /* this filter is lost next time, nothing else */
+    }
+  }
 
   /** The web picker in the terminal: tabs + search + filters over a list | preview split.
    *  `since`: when the boss last opened /pms ("Mới đổi" counts from there; empty = first look). */
@@ -487,10 +527,22 @@ function boss(pi: ExtensionAPI, base: string) {
     let tab: Tab = "mine";
     let mine = true;
     let status: "open" | "done" | "all" = "open";
-    let sort: Sort = "updated";
-    let flt = NO_FLT();
+    // Each tab's filter and sort come back next time (kept in ~/.cache/ckit/pms-filters.json).
+    const saved = loadFilters();
+    let sort: Sort = saved[tab]?.sort ?? "updated";
+    let flt = saved[tab]?.flt ?? NO_FLT();
     /** Labels for chosen filter values, so the top bar reads names, not ids. */
-    const fltLabel = new Map<string, string>();
+    const fltLabel = new Map<string, string>(Object.entries(saved[tab]?.labels ?? {}));
+    function remember() {
+      saved[tab] = { flt, sort, labels: Object.fromEntries(fltLabel) };
+      saveFilters(saved);
+    }
+    function clearFilter() {
+      flt = NO_FLT();
+      fltLabel.clear();
+      sort = "updated";
+      applyFilter();
+    }
     const metas = new Map<string, any>();
     /** The "f" panel: pick a field, then its value(s); type to narrow long lists. */
     let panel: null | { field: number; open: boolean; cur: number; q: string } = null;
@@ -536,7 +588,7 @@ function boss(pi: ExtensionAPI, base: string) {
       const out: any[] = [];
       for (const g of inbox?.groups ?? []) {
         if (only && g.key !== only) continue;
-        const items = q ? g.items.filter((e: any) => fold(nfc(`${e.no} ${e.title}`)).includes(q)) : g.items;
+        const items = g.items.filter((e: any) => inboxMatch(e) && (!q || fold(nfc(`${e.no} ${e.title}`)).includes(q)));
         if (!items.length) continue;
         // A search or a chosen counter shows every match; otherwise collapsed groups stay a header.
         const all = !!only || !!q;
@@ -551,7 +603,7 @@ function boss(pi: ExtensionAPI, base: string) {
       // Keep the cursor on the same row (or header) when the list reshapes.
       const same = cur ? entries.findIndex((e) => (cur.hdr ? e.hdr === cur.hdr : cur.more ? e.hdr === cur.more : e.id === cur.id)) : -1;
       sel = same >= 0 ? same : Math.max(0, entries.findIndex(isRow));
-      error = entries.length ? "" : q ? "Không có ticket nào khớp." : "Không có ticket nào đang mở với vai trò này.";
+      error = entries.length ? "" : q || fltCount() ? "Không có ticket nào khớp. Bấm f để đổi bộ lọc." : "Không có ticket nào đang mở với vai trò này.";
       void fillDates();
     }
     /** Due dates for shown rows the server left undated (lists return none). */
@@ -605,9 +657,11 @@ function boss(pi: ExtensionAPI, base: string) {
         if (tab === "mine") {
           const q = new URLSearchParams({ today: today(), role });
           if (since) q.set("since", since);
+          // Ticket rows carry no project: the server filters by it.
+          if (flt.project) q.set("project", flt.project);
           const r = await api("GET", `/api/board/pms/mine?${q}`);
           if (my !== seq) return;
-          inbox = r;
+          inbox = { ...r, project: flt.project };
           hasMore = false;
           buildInbox();
         } else if (tab === "report") {
@@ -691,8 +745,11 @@ function boss(pi: ExtensionAPI, base: string) {
       input.setValue("");
       report = null;
       // Statuses, categories and priorities are per kind: a ticket filter means nothing to tasks.
-      flt = NO_FLT();
+      const s = saved[t];
+      flt = s ? { ...s.flt, statuses: [...s.flt.statuses] } : NO_FLT();
       fltLabel.clear();
+      for (const [k, v] of Object.entries(s?.labels ?? {})) fltLabel.set(k, v);
+      sort = s?.sort ?? "updated";
       panel = null;
       typing = t === "report";
       if (t === "report") {
@@ -701,7 +758,7 @@ function boss(pi: ExtensionAPI, base: string) {
         loading = false;
         error = "";
         redraw();
-      } else if (t === "mine" && inbox) {
+      } else if (t === "mine" && inbox && !inbox.project) {
         ++seq;
         loading = false;
         buildInbox();
@@ -724,14 +781,17 @@ function boss(pi: ExtensionAPI, base: string) {
     // ── Filter & sort panel ("f") ──
     type Opt = { value: string; label: string };
     type Field = { label: string; multi?: boolean; remote?: boolean; opts: () => Opt[]; chosen: () => string[]; pick: (o: Opt) => void; text: () => string };
-    const meta = () => metas.get(tab);
+    // "Của tôi" is tickets: it shares the Ticket tab's projects, priorities and categories.
+    const metaKind = () => (tab === "mine" ? "ticket" : tab);
+    const meta = () => metas.get(metaKind());
     async function ensureMeta() {
-      if (tab === "report" || metas.has(tab)) return;
-      metas.set(tab, null); // loading
+      const k = metaKind();
+      if (k === "report" || metas.has(k)) return;
+      metas.set(k, null); // loading
       try {
-        metas.set(tab, await api("GET", `/api/board/pms/meta?kind=${tab}`));
+        metas.set(k, await api("GET", `/api/board/pms/meta?kind=${k}`));
       } catch (e) {
-        metas.set(tab, { error: (e as Error).message });
+        metas.set(k, { error: (e as Error).message });
       }
       redraw();
     }
@@ -748,7 +808,55 @@ function boss(pi: ExtensionAPI, base: string) {
       },
       text: () => (flt[k] ? (fltLabel.get(k) ?? flt[k]) : "Tất cả"),
     });
-    const fields = (): Field[] => [
+    // "Của tôi" filters its loaded tickets in place: the choices are the values those tickets carry.
+    const inboxOpts = (k: "status" | "project" | "priority" | "category"): Opt[] => {
+      const seen = new Map<string, number>();
+      for (const g of inbox?.groups ?? []) for (const e of g.items) if (e[k]) seen.set(e[k], (seen.get(e[k]) ?? 0) + 1);
+      const name = (v: string) => (k === "status" ? vi(v) : k === "priority" ? (PRIORITY_VI[v.toLowerCase()] ?? v) : nfc(v));
+      return [...seen].sort((a, b) => b[1] - a[1]).map(([v, n]) => ({ value: v, label: `${name(v)} (${n})` }));
+    };
+    const inboxOne = (k: "project" | "priority" | "category", label: string): Field => ({
+      label,
+      opts: () => [ALL, ...inboxOpts(k)],
+      chosen: () => [flt[k]],
+      pick: (o) => {
+        flt[k] = o.value;
+        fltLabel.set(k, o.label.replace(/ \(\d+\)$/, ""));
+      },
+      text: () => (flt[k] ? (fltLabel.get(k) ?? flt[k]) : "Tất cả"),
+    });
+    const inboxFields = (): Field[] => [
+      {
+        label: "Tình trạng",
+        multi: true,
+        opts: () => inboxOpts("status"),
+        chosen: () => flt.statuses,
+        pick: (o) => {
+          flt.statuses = flt.statuses.includes(o.value) ? flt.statuses.filter((v) => v !== o.value) : [...flt.statuses, o.value];
+        },
+        text: () => (flt.statuses.length ? flt.statuses.map(vi).join(", ") : "Tất cả"),
+      },
+      { ...one("project", "projects", "Dự án"), remote: true },
+      inboxOne("priority", "Mức ưu tiên"),
+      inboxOne("category", "Phân loại"),
+    ];
+    const inboxMatch = (e: any) =>
+      (!flt.statuses.length || flt.statuses.includes(e.status)) &&
+      // Project is filtered by the server (see load).
+      (!flt.priority || e.priority === flt.priority) &&
+      (!flt.category || e.category === flt.category);
+    /** After a filter change: the inbox re-filters what it has, the other tabs ask PMS again. */
+    function applyFilter() {
+      remember();
+      if (tab !== "mine" || (inbox?.project ?? "") !== flt.project) return void load(true);
+      top = 0;
+      buildInbox();
+      preview();
+    }
+    /** Groups with tickets left after the filter, with that count (the 1-6 counters). */
+    const groupCounts = () =>
+      ((inbox?.groups ?? []) as any[]).map((g) => ({ g, n: g.items.filter(inboxMatch).length })).filter((x) => x.n > 0);
+    const fields = (): Field[] => (tab === "mine" ? inboxFields() : [
       {
         label: "Sắp xếp",
         opts: () => (Object.entries(SORT_LABEL(tab)) as [Sort, string][]).map(([value, label]) => ({ value, label })),
@@ -771,7 +879,7 @@ function boss(pi: ExtensionAPI, base: string) {
       one("category", "categories", tab === "task" ? "Loại công việc" : "Phân loại"),
       one("owner", "users", "Người phụ trách"),
       one("view", "views", "Danh sách đã lưu"),
-    ];
+    ]);
     // Accent-insensitive match, so "nguyen tung" finds "Nguyễn Tùng".
     const fold = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
     // Projects: the cached list holds only the 100 newest open ones, so typed text also asks
@@ -807,7 +915,7 @@ function boss(pi: ExtensionAPI, base: string) {
     const fltCount = () => [flt.statuses.length > 0, flt.project, flt.priority, flt.category, flt.owner, flt.view].filter(Boolean).length;
 
     function openPanel() {
-      if (tab === "report" || tab === "mine") return;
+      if (tab === "report") return;
       panel = { field: 0, open: false, cur: 0, q: "" };
       void ensureMeta();
       redraw();
@@ -823,10 +931,7 @@ function boss(pi: ExtensionAPI, base: string) {
         else if (matchesKey(data, "down")) p.field = (p.field + 1) % n;
         else if (matchesKey(data, "enter") || matchesKey(data, "right")) {
           if (p.field === fs.length) {
-            flt = NO_FLT();
-            fltLabel.clear();
-            sort = "updated";
-            void load(true);
+            clearFilter();
           } else {
             const f = fs[p.field];
             p.open = true;
@@ -846,7 +951,7 @@ function boss(pi: ExtensionAPI, base: string) {
         if (o) {
           f.pick(o);
           if (!f.multi) p.open = false;
-          void load(true);
+          applyFilter();
         }
       } else if (matchesKey(data, "backspace")) {
         p.q = p.q.slice(0, -1);
@@ -1205,20 +1310,27 @@ function boss(pi: ExtensionAPI, base: string) {
           const text = `${ROLE_LABEL[r]}${n == null ? "" : ` ${n}`}`;
           parts.push([r === role ? theme.bold(c("accent", `[${text}]`)) : c("muted", ` ${text} `), () => setRole(r)]);
         }
+        // The filter: a chip that opens the panel and names what is active.
+        const active = [
+          flt.statuses.length ? flt.statuses.map(vi).join(", ") : "",
+          ...(["project", "priority", "category"] as const).map((k) => (flt[k] ? (fltLabel.get(k) ?? flt[k]) : "")),
+        ].filter(Boolean);
+        const room = Math.max(10, inner - parts.reduce((n, [s]) => n + visibleWidth(s) + 1, 0) - visibleWidth(field) - 7 - (fltCount() ? 11 : 0));
+        parts.push([active.length ? c("accent", truncateToWidth(`▼ ${active.join(" · ")}`, room)) : c("muted", "▼ Lọc"), openPanel]);
       } else if (tab !== "report") {
-        const room = Math.max(10, inner - tabParts.reduce((n, [s]) => n + visibleWidth(s) + 1, 0) - visibleWidth(field) - 7);
+        const room = Math.max(10, inner - tabParts.reduce((n, [s]) => n + visibleWidth(s) + 1, 0) - visibleWidth(field) - 7 - (fltCount() || sort !== "updated" ? 11 : 0));
         parts.push([c(fltCount() || sort !== "updated" ? "accent" : "muted", truncateToWidth(summary(), room)), openPanel]);
       }
+      // Clear button, only while something is filtered.
+      if (tab !== "report" && (fltCount() || sort !== "updated")) parts.push([c("warning", "✕ Xoá lọc"), clearFilter]);
       const left = clickBar(1, parts, " ");
       const gap = Math.max(2, inner - visibleWidth(left) - visibleWidth(field) - 1);
       hits.push([1, 1 + visibleWidth(left) + gap, 1 + inner, () => ((typing = true), (view = "list"), redraw())]);
       head.push(row(`${left}${" ".repeat(gap)}${field}`));
       // "Của tôi" second bar: one counter per group; a click (or 1-6) shows only that group.
       if (tab === "mine" && inbox) {
-        const counters = (inbox.groups as any[])
-          .filter((g) => g.items.length)
-          .map((g, i): [string, () => void] => {
-            const text = `${i + 1} ${GROUP_LABEL[g.key]} ${g.items.length}`;
+        const counters = groupCounts().map(({ g, n }, i): [string, () => void] => {
+            const text = `${i + 1} ${GROUP_LABEL[g.key]} ${n}`;
             return [g.key === only ? theme.bold(c("accent", `[${text}]`)) : c(GROUP_COLOR[g.key] ?? "muted", text), () => setOnly(g.key)];
           });
         head.push(row(clickBar(2, counters, c("muted", " · "))));
@@ -1240,7 +1352,8 @@ function boss(pi: ExtensionAPI, base: string) {
           : tab === "mine" && cur?.more ? h2("Enter", "Hiện hết nhóm")
           : !split && view === "list" ? h2("Enter", "Xem chi tiết")
           : h2("Enter", "Lấy việc (Board · /cook · chép)");
-        const filt = tab === "mine" ? [h2("r", "Vai trò"), h2("1-6", "Lọc nhóm")] : tab === "report" ? [] : [h2("f", "Lọc & sắp xếp"), h2("m", "Của tôi"), h2("s", "Trạng thái")];
+        const clr = fltCount() || sort !== "updated" ? [h2("x", "Xoá lọc")] : [];
+        const filt = tab === "mine" ? [h2("f", "Lọc"), ...clr, h2("r", "Vai trò"), h2("1-6", "Nhóm")] : tab === "report" ? [] : [h2("f", "Lọc & sắp xếp"), ...clr, h2("m", "Của tôi"), h2("s", "Trạng thái")];
         const nav =
           !split && view === "detail"
             ? [h2("↑↓", "Đổi mục"), h2("PgUp/PgDn", "Cuộn"), h2("Esc", "Về danh sách")]
@@ -1421,7 +1534,7 @@ function boss(pi: ExtensionAPI, base: string) {
         }
         const n = Number(data);
         if (/^[1-6]$/.test(data)) {
-          const g = (inbox?.groups ?? []).filter((x: any) => x.items.length)[n - 1];
+          const g = groupCounts()[n - 1]?.g;
           if (g) return setOnly(g.key);
           return;
         }
@@ -1433,16 +1546,21 @@ function boss(pi: ExtensionAPI, base: string) {
           return redraw();
         case "f":
           return openPanel();
+        case "x":
+          if (tab === "report" || !(fltCount() || sort !== "updated")) return;
+          return clearFilter();
         case "m":
           if (tab === "report" || tab === "mine") return;
           mine = !mine;
           flt.owner = "";
+          remember();
           return void load(true);
         case "s":
           if (tab === "report" || tab === "mine") return;
           status = status === "open" ? "done" : status === "done" ? "all" : "open";
           // The preset replaces any exact statuses picked in the panel.
           flt.statuses = [];
+          remember();
           return void load(true);
         case "g":
           return void finish("board");

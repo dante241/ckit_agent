@@ -12,6 +12,12 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Added
+- **`/pms` remembers each tab's filter and sort.** Của tôi, Ticket and Task each keep what you picked in `~/.cache/ckit/pms-filters.json` and open with it next time. While anything is filtered, the top bar shows **`✕ Xoá lọc`** (click, or press `x`) to drop it; the panel's "Xoá hết bộ lọc" does the same and is remembered too.
+
+### Fixed
+- **`/pms` "Của tôi" has a filter again (`f`, or click `▼ Lọc` on the top bar).** Tình trạng (multi), Mức ưu tiên and Phân loại narrow the loaded tickets at once, with counts beside each choice; Dự án (the Ticket tab's list, plus PMS search as you type) reloads the inbox with `GET /api/board/pms/mine?project=<id>`, because ticket rows carry no project. Group counters follow every filter; role chip counts follow the project.
+
 ## [0.1.69] - 2026-11-19
 
 ### Added

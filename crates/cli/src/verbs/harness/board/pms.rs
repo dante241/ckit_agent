@@ -1470,20 +1470,9 @@ async fn api_search(Query(q): Query<SearchQ>) -> ApiRes<Value> {
         if f.owner.is_none() && mine {
             f.owner = Some(session(&c, false)?.uid);
         }
-        // Tickets match their project by name: resolve the id from our own list,
-        // never from the browser.
         if kind == "ticket" {
             if let Some(id) = &f.project_id {
-                let cached = meta(&c, kind)?.projects.into_iter().find(|p| &p.value == id).map(|p| p.label);
-                // Found through the project search (not in the cached 100): ask PMS.
-                let name = match cached {
-                    Some(n) => Some(n),
-                    None => cloudwork(&c, "retrieveProject", json!({ "id": id.parse::<u64>().unwrap_or(0) }))
-                        .ok()
-                        .map(|d| field(d.get("data").unwrap_or(&d), "projectname"))
-                        .filter(|n| !n.is_empty()),
-                };
-                f.project_name = Some(name.ok_or_else(|| err(StatusCode::BAD_REQUEST, "Không tìm thấy dự án trên PMS"))?);
+                f.project_name = Some(ticket_project_name(&c, id)?);
             }
         }
         let action = if kind == "task" { "getListProjectTask" } else { "getListTicket" };
@@ -1495,6 +1484,20 @@ async fn api_search(Query(q): Query<SearchQ>) -> ApiRes<Value> {
         Ok(json!({ "items": items, "has_more": has_more }))
     })
     .await
+}
+
+/// Tickets match their project by name: resolve the id from our own list, never from the
+/// browser; one found through the project search (not in the cached 100) is asked of PMS.
+fn ticket_project_name(c: &Creds, id: &str) -> Result<String, ApiErr> {
+    let cached = meta(c, "ticket")?.projects.into_iter().find(|p| p.value == id).map(|p| p.label);
+    cached
+        .or_else(|| {
+            cloudwork(c, "retrieveProject", json!({ "id": id.parse::<u64>().unwrap_or(0) }))
+                .ok()
+                .map(|d| field(d.get("data").unwrap_or(&d), "projectname"))
+                .filter(|n| !n.is_empty())
+        })
+        .ok_or_else(|| err(StatusCode::BAD_REQUEST, "Không tìm thấy dự án trên PMS"))
 }
 
 #[derive(Deserialize)]

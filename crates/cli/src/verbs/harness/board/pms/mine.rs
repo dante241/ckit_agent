@@ -206,6 +206,9 @@ pub(super) struct MineQ {
     /// Last look, `YYYY-MM-DD HH:MM:SS`; empty = no "Mới đổi" group.
     #[serde(default)]
     since: String,
+    /// PMS project id: only tickets of that project (list rows carry no project to filter on).
+    #[serde(default)]
+    project: String,
 }
 
 pub(super) async fn api_mine(Query(q): Query<MineQ>) -> ApiRes<Value> {
@@ -219,22 +222,30 @@ pub(super) async fn api_mine(Query(q): Query<MineQ>) -> ApiRes<Value> {
         return Err(err(StatusCode::BAD_REQUEST, "Mốc thời gian không hợp lệ"));
     }
     let since = since.map(String::from);
+    let project = Some(q.project.trim().to_string()).filter(|p| !p.is_empty());
+    if project.as_deref().is_some_and(|p| !is_id(p)) {
+        return Err(err(StatusCode::BAD_REQUEST, "Dự án không hợp lệ"));
+    }
     let c = creds().ok_or_else(not_configured)?;
     blocking(move || {
         let me = session(&c, false)?;
-        let open = json!({ "name": "ticketstatus", "value": "Closed,Cancel,Reject", "operator": "n" });
+        let mut base = vec![json!({ "name": "ticketstatus", "value": "Closed,Cancel,Reject", "operator": "n" })];
+        if let Some(id) = &project {
+            base.push(json!({ "name": "related_project", "value": ticket_project_name(&c, id)?, "operator": "e" }));
+        }
         let queries = group_queries(today, since.as_deref());
         // Every role's "all" query runs for the chip counts; the group queries only for the roles shown.
         let jobs: Vec<(&'static str, &'static str, Value)> = ROLES
             .iter()
             .flat_map(|&(name, col)| {
                 let who = json!({ "name": col, "value": me.uid, "operator": "e" });
-                let open = open.clone();
+                let base = base.clone();
                 queries
                     .iter()
                     .filter(move |(g, ..)| *g == "all" || role.is_none_or(|r| r == name))
                     .map(move |(g, extra, by, dir)| {
-                        let mut filters = vec![who.clone(), open.clone()];
+                        let mut filters = vec![who.clone()];
+                        filters.extend(base.iter().cloned());
                         filters.extend(extra.iter().cloned());
                         (name, *g, json!({ "filters": filters, "paging": { "offset": 0, "max_rows": ROLE_ROWS, "order_by": by, "sort_order": dir } }))
                     })
