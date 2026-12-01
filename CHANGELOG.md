@@ -15,6 +15,7 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 ### Changed
 - **`vtiger-php` pack: exemplar files are confirmed.** Nine skills drop the "pending review" note on their exemplar list, `config` now points at the `SSOIntegrationConfig` Settings page, and `integration` names a webhook and a public entry point to copy.
 - **`vtiger-php` pack: nine more rules load by file location.** Editing an action, view, helper or model, field register, event handler, cron service, Settings config page, webhook or entry point, or fixed report handler now loads the short checklist for that place, and code review applies the same checklist. `migration-rules` gains what a migration may and may not be used for.
+- **`vtiger-php` pack: rules say where a request enters and which layer a change belongs in.** The always-on rules gain a trigger-to-file table (URL, record save, webhook, API, scheduler, browser button) and the chain glue → business → data. The action, view, handler, cron, webhook and Settings rules now state that these files only call the domain service or the module's Logic helper, and that glue never calls the Data helper directly. Skills `action` and `module` no longer present direct Data helper calls as a pattern.
 
 ### Fixed
 - **`/auto` no longer tells the agent to prefer serena edits.** The execute step still named serena after it became off by default.

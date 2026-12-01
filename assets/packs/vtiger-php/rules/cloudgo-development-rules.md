@@ -96,6 +96,26 @@ No hook enforces this — check it yourself before finishing and when reviewing.
 - Module: singular English noun, PascalCase (`TourBooking`). Field / DB column: noun or adjective, snake_case (`is_primary`). Picklist field: module prefix + plural noun (`tour_types`); picklist value / array key: lowercase snake_case (`new_customer`).
 - JS controller `<Module>_<View>_Js`. CSS/JS/TPL file: PascalCase noun (`EditView.js`). HTML id/class kebab-case, CSS class kebab-case; input `name` = field name. Language key `LBL_UPPER_SNAKE` / `JS_`.
 
-### File Locations (beyond File Separation)
+### Request Flow and Layers (MANDATORY)
 
-Cron service `cron/modules/<Module>/` (logic usually in the model; `modules/<Module>/crons/` rare) · API connectors `include/Webservice/CloudBotApi/` · entry points `include/EntryPoints/` · webhooks `include/Webhooks/` · event handlers `modules/<Module>/handlers/` · API endpoints `api/` (logic in `include/utils/`, the shared utils dir) · downloaded PHP libs `libraries/` (strip LICENSE/examples/demo) · shared CSS/JS libs `resources/`.
+`Trigger → Glue → Business → Data`. Find the glue file from the trigger, then follow the calls (`codegraph callees|callers`) to the layer the change belongs in.
+
+- **Glue** = action, view, event handler, cron service, queue job, webhook, entry point, API handler. It casts input, checks permission, calls Business and shapes the response. No business rule (validation of what is allowed included), no calculation, no SQL.
+- **Business** = `<Domain>::xxxService()` when the feature lives under `domains/` (`rule://domain-glue`); otherwise `<Module>_Logic_Helper` (`helpers/Logic.php`, create it when the module has none).
+- **Data** = `<Module>_Data_Helper`, or the domain's Repository: the only place with SQL. Glue never calls Data directly.
+- A request that names a glue file ("fix it in the handler / action") still puts the rule in Business; the glue file gets at most the call.
+
+Trigger → glue file (the dispatcher `includes/main/WebUI.php` is encoded, so this mapping cannot be read from code):
+
+| Trigger | Glue file |
+|---|---|
+| `index.php?module=<M>&action=<A>&mode=<m>` | `modules/<M>/actions/<A>.php`, method `<m>`; module has no such file → `modules/Vtiger/actions/<A>.php` |
+| `index.php?module=<M>&view=<V>` | `modules/<M>/views/<V>.php` (same fallback), then its tpl |
+| `…&parent=Settings` | the same paths under `modules/Settings/<M>/`, fallback `modules/Settings/Vtiger/` |
+| Record save / delete | `modules/Vtiger/actions/Save.php` / `Delete.php` → `CRMEntity` fires `vtiger.entity.*` → handler class named in `modules/<M>/HandlersRegister.php` |
+| `webhook.php?name=<X>` / `entrypoint.php?name=<X>` | `include/Webhooks/<X>.php` / `include/EntryPoints/<X>.php` |
+| `api/IntegrationAPI/<Platform>/<action>`; `api/<Name>Api.php` | `include/Webservice/<Platform>ApiHandler.php`; `include/Webservice/<Name>ApiHandler.php` |
+| Scheduler | `vtiger_cron_task.handler_file` → `cron/modules/<M>/<Name>.service` |
+| Button or form in the browser | `modules/<M>/resources/<View>.js` (custom view) or `layouts/v7/modules/<M>/resources/<View>.js` (core view) → `app.request.post({module, action, mode})` → the action row above |
+
+Other locations: shared utilities `include/utils/` · downloaded PHP libs `libraries/` (strip LICENSE/examples/demo) · shared CSS/JS libs `resources/`.

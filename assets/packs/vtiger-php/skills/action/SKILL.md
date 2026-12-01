@@ -198,7 +198,7 @@ class CPGoal_CalculateProgress_Action extends Vtiger_Action_Controller {
 
 ## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
-- HandleAjax chuẩn với `exposeMethod` whitelist (Nguyen Tung): `modules/CPAddress/actions/HandleAjax.php`
+- HandleAjax chuẩn với `exposeMethod` whitelist (Nguyen Tung): `modules/CPAddress/actions/HandleAjax.php` — chỉ lấy phần dispatch làm mẫu; action này gọi thẳng `CPAddress_Data_Helper`, code mới phải đi qua Logic helper
 - HandleAjax nhiều mode (tung.nguyen): `modules/CPMasterPlan/actions/HandleAjax.php`, `modules/CPProjectBoard/actions/HandleAjax.php` — KHÔNG chép phần dispatch `method_exists($this, $mode)` (mở mọi method qua `mode`), dùng `exposeMethod` như skeleton trên
 
 CẤM viết action từ trí nhớ VTiger open-source — bắt chước file trên.

@@ -106,7 +106,7 @@ Helpers are classes of static methods (no `getInstance()` singleton in repo prac
 - File: `modules/{Module}/helpers/Logic.php`
 - Pattern: `{Module}_Logic_Helper`
 - Responsibility: Business rules, validation, orchestration; prefer calling the Data helper for SQL
-- Views/Actions call Logic for business flows; plain read-only lookups may call Data directly (as `CPMasterPlan` views/actions do)
+- Views/Actions/Handlers call Logic, never Data directly (Action → Logic → Data). `CPMasterPlan` views/actions that call `CPMasterPlan_Data_Helper` are existing practice, not a pattern to copy
 
 ## Critical Pitfalls
 
