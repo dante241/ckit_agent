@@ -210,7 +210,17 @@ pub(crate) fn ensure_codegraph_mcp(env: &env_detect::Env) -> Result<()> {
         ui::warn("codegraph binary not on PATH — skipping codegraph MCP registration");
         return deregister_omp_mcp(&env.home, "codegraph");
     }
-    register_omp_mcp(&env.home, "codegraph", "codegraph", &["serve", "--mcp"], &[], &[])
+    register_codegraph_mcp(&env.home)
+}
+
+/// The server stays mounted for its file watcher (the CLI verbs never re-sync the
+/// index), with its own instructions left out of the prompt: they send every
+/// lookup to `explore`, against the cheapest-verb routing in APPEND_SYSTEM.
+fn register_codegraph_mcp(home: &Path) -> Result<()> {
+    let plain = stdio_entry("codegraph", &["serve", "--mcp"], &[]);
+    let mut entry = plain.clone();
+    entry["instructions"] = serde_json::Value::Bool(false);
+    register_omp_mcp(home, "codegraph", entry, &[plain])
 }
 
 /// If `<root>/.codegraph/` is missing and the `codegraph` binary is on PATH,
@@ -336,7 +346,7 @@ pub(crate) fn ensure_codebase_memory_mcp(env: &env_detect::Env) -> Result<()> {
     let _ = Command::new("codebase-memory-mcp")
         .args(["config", "set", "auto_index", "true"])
         .status();
-    register_omp_mcp(&env.home, "codebase-memory-mcp", "codebase-memory-mcp", &[], &[], &[])
+    register_omp_mcp(&env.home, "codebase-memory-mcp", stdio_entry("codebase-memory-mcp", &[], &[]), &[])
 }
 
 /// Load omp's `mcp.json` for an in-place edit: missing file → `{}`. A file that
@@ -355,18 +365,11 @@ pub(crate) fn load_omp_mcp(path: &Path) -> std::result::Result<serde_json::Value
     }
 }
 
-/// Add an MCP server `name` (stdio `command` + `args`) to omp's user MCP config
+/// Add an MCP server `name` (entry `desired`) to omp's user MCP config
 /// (`~/.omp/agent/mcp.json`), preserving any servers already there. An existing
-/// entry is replaced only when it is exactly one `legacy_args` ckit wrote earlier
-/// (old file saved as `mcp.json.bak`); any other entry is the user's and is kept.
-fn register_omp_mcp(
-    home: &Path,
-    name: &str,
-    command: &str,
-    args: &[&str],
-    env: &[(&str, &str)],
-    legacy_args: &[&[&str]],
-) -> Result<()> {
+/// entry is replaced only when it is exactly one of the `legacy` entries ckit wrote
+/// earlier (old file saved as `mcp.json.bak`); any other entry is the user's and is kept.
+fn register_omp_mcp(home: &Path, name: &str, desired: serde_json::Value, legacy: &[serde_json::Value]) -> Result<()> {
     let mcp_path = home.join(".omp/agent/mcp.json");
     if let Some(p) = mcp_path.parent() {
         std::fs::create_dir_all(p)?;
@@ -390,13 +393,12 @@ fn register_omp_mcp(
         *servers = serde_json::json!({});
     }
     let smap = servers.as_object_mut().unwrap();
-    let desired = stdio_entry(command, args, env);
     if let Some(cur) = smap.get(name) {
         if cur == &desired {
             ui::skip(name, "already in omp mcp.json");
             return Ok(());
         }
-        let ckit_written = legacy_args.iter().any(|a| cur == &stdio_entry(command, a, &[]));
+        let ckit_written = legacy.contains(cur);
         if !ckit_written {
             ui::skip(name, "customized in omp mcp.json — kept");
             return Ok(());
@@ -719,7 +721,8 @@ pub(crate) fn ensure_serena_mcp(env: &env_detect::Env) -> Result<()> {
         ensure_uv();
     }
     if which::which("uvx").is_ok() || which::which("uv").is_ok() {
-        register_omp_mcp(&env.home, "serena", "uvx", &SERENA_ARGS, &SERENA_ENV, &SERENA_LEGACY_ARGS)
+        let legacy: Vec<_> = SERENA_LEGACY_ARGS.iter().map(|a| stdio_entry("uvx", a, &[])).collect();
+        register_omp_mcp(&env.home, "serena", stdio_entry("uvx", &SERENA_ARGS, &SERENA_ENV), &legacy)
     } else {
         ui::skip("serena MCP", "needs `uv` (https://astral.sh/uv) — install failed, skipped");
         deregister_omp_mcp(&env.home, "serena")
@@ -1312,6 +1315,31 @@ mod tests {
         write_mcp(&home, serde_json::json!({ "mcpServers": { "serena": own } }));
         ensure_serena_mcp(&env_for(&home)).unwrap();
         assert_eq!(servers(&home), serde_json::json!({ "serena": own }));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn codegraph_from_an_older_ckit_stops_sending_its_instructions() {
+        let home = temp_home("codegraph-legacy");
+        write_mcp(
+            &home,
+            serde_json::json!({ "mcpServers": { "codegraph": stdio_entry("codegraph", &["serve", "--mcp"], &[]) } }),
+        );
+        register_codegraph_mcp(&home).unwrap();
+        assert_eq!(
+            servers(&home)["codegraph"],
+            serde_json::json!({ "type": "stdio", "command": "codegraph", "args": ["serve", "--mcp"], "instructions": false })
+        );
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_codegraph_entry_the_user_wrote_is_kept() {
+        let home = temp_home("codegraph-custom");
+        let own = serde_json::json!({ "type": "stdio", "command": "codegraph", "args": ["serve", "--mcp", "--no-watch"] });
+        write_mcp(&home, serde_json::json!({ "mcpServers": { "codegraph": own } }));
+        register_codegraph_mcp(&home).unwrap();
+        assert_eq!(servers(&home)["codegraph"], own);
         let _ = std::fs::remove_dir_all(&home);
     }
 

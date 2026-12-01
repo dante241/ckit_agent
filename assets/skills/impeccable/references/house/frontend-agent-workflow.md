@@ -115,7 +115,7 @@ Before implementing any code task:
 2. Load the project's workflow skill if one applies (e.g. `karpathy-guidelines`, `code-review-and-quality`).
 
 3. Inspect the affected codebase area with a graph tool if available:
-   - `codegraph` (`mcp__codegraph_explore`)
+   - `codegraph` (CLI `codegraph query|node|callers`; `mcp__codegraph_explore` for call flow across files)
    - `codebase-memory-mcp` (`mcp__codebase_memory_mcp_search_graph`, `trace_path`)
    - `Serena` (`mcp__serena_find_symbol`, `find_referencing_symbols`)
    - any equivalent codebase graph or symbol index

@@ -38,7 +38,7 @@ codegraph callers|callees|impact <symbol>
 - `codegraph status` — index freshness + stats. Run when results look stale.
 - `codegraph unlock` — remove a stale lock if indexing is blocked.
 - `codegraph index .` — full rebuild from scratch.
-- `codegraph serve --mcp` — MCP server mode (the harness already mounts it as `mcp__codegraph_explore`).
+- `codegraph serve --mcp` — MCP server mode (the harness already mounts it as `mcp__codegraph_explore`). Keep it mounted even when you only use the CLI verbs: its watcher keeps the index fresh.
 - **Graph as ONE image** (vision models / layout questions): `8sync shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png` — canvas-only React-Flow package graph (`8sync harness web` must be running). Details stay text: `/api/codegraph/overview|search|trace`. Non-vision models can read positions from the shot via `8sync locate` (needs its one-time `8sync locate --setup`; see skill `locate-anything`).
 
 ## 4. Citation convention
@@ -56,7 +56,7 @@ Never `read` an entire file > 200 lines without checking codegraph first.
 
 ## 6. After editing
 
-The MCP server runs a file watcher that re-syncs edited files within ~1s, so normally nothing is needed — when a response carries the "files were edited since the last index sync" banner, `read` just those files. Run `codegraph sync` manually only when no watcher is running (CLI-only use, `serve --no-watch`) or `codegraph status` shows the index is stale. For batch refactors (many files): `codegraph index .` to rebuild from scratch.
+The CLI verbs only read the index; the MCP server's file watcher is what re-syncs edited files (within ~1s, and it catches up on start). In an omp session the server is mounted, so normally nothing is needed — when a response carries the "files were edited since the last index sync" banner, `read` just those files. Run `codegraph sync` (well under a second) when no server is running for the project (plain shell, CI, `serve --no-watch`) or `codegraph status` lists pending changes. For batch refactors (many files): `codegraph index .` to rebuild from scratch.
 
 ---
 

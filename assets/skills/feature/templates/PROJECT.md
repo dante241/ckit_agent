@@ -14,7 +14,7 @@
 
 > Dự án đã có sẵn — feature này KHÔNG đứng riêng. Neo vào `AGENTS.md` + `agents/`.
 
-- **Dùng lại module:** [tên — xem `agents/KNOWLEDGE.md` / `mcp__codegraph_explore`]
+- **Dùng lại module:** [tên — xem `agents/KNOWLEDGE.md` / `codegraph query`]
 - **Tham khảo:** [`agents/PROJECT.md` / `agents/DECISIONS.md` mục liên quan]
 - **Module/thành phần mới:** [tên nếu có]
 - **KHÔNG đụng:** [module cấm sửa — chống lan]

@@ -51,7 +51,7 @@ known-pattern CRUD.
   - **Loại thay đổi** · **Pattern chọn** (đối chiếu convention; chọn khác → 1 câu lý do) ·
     **Base class** · **Schema/field** (không đụng / BFR+quick_repair / migration CPMigration) ·
     **Exemplar đã đọc** (path file cùng loại trong repo — CẤM viết code trước khi đọc exemplar;
-    không có thì `codegraph_explore` tìm 2 file gần nhất) · **Files tạo/sửa**.
+    không có thì `codegraph query` / `codegraph files --filter <dir>` tìm 2 file gần nhất) · **Files tạo/sửa**.
 - `simple` → lite todolist, self-approved (no gate). `medium`/`complex` → write `plan.md`, then
   **STOP and wait for user approval** (Phase 5). UI involved → confirm layout (text/ASCII, or a
   `designer` mockup for complex) before coding (Phase 6).
