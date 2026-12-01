@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.72] - 2026-12-01
+
 ### Changed
 - **`vtiger-php` pack: exemplar files are confirmed.** Nine skills drop the "pending review" note on their exemplar list, `config` now points at the `SSOIntegrationConfig` Settings page, and `integration` names a webhook and a public entry point to copy.
 - **`vtiger-php` pack: nine more rules load by file location.** Editing an action, view, helper or model, field register, event handler, cron service, Settings config page, webhook or entry point, or fixed report handler now loads the short checklist for that place, and code review applies the same checklist. `migration-rules` gains what a migration may and may not be used for.
