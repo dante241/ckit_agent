@@ -46,7 +46,7 @@ A V1 endpoint is a thin REST/JSON adapter over logic VTiger ALREADY has. Do NOT 
 | Login / credentials | `Users::doLogin()` (covers crypt_type/LDAP/AD) — see `V1_AuthController` precedent. |
 | Custom view / saved filter | `CustomView_Record_Model` (`CustomView_Record_Model::getAllFilterByModule()`). |
 
-Use codegraph (`xd://mcp__codegraph_explore`), Serena (`find_symbol`, `get_symbols_overview`) or Grep on `modules/<Module>/actions/` and `modules/Vtiger/models/` to find these before coding.
+Use codegraph (`mcp__codegraph_explore`), Serena (`find_symbol`, `get_symbols_overview`) or Grep on `modules/<Module>/actions/` and `modules/Vtiger/models/` to find these before coding.
 
 **Step 2 — reuse the model/helper, adapt only the edges.** Take the native model methods and event pipeline as-is; in the V1 layer add ONLY: JSON (de)serialization (`V1_FieldSerializer`), the envelope (`V1_Response`), cursor pagination, and a pre-save validation gate. Do not duplicate save/delete/permission/query logic that the model already encapsulates.
 

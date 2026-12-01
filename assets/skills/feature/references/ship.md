@@ -19,14 +19,14 @@ Gate: review/test FAIL → fix → re-run. KHÔNG ship khi fail.
 
 Spawn ĐỒNG THỜI `task` subagent `agent: code-reviewer` (dự án có `.omp/agents/code-reviewer.md`; không có → `agent: reviewer`). Số agent = số phần tử `config.workflow.review_dimensions`; nhúng **tên dimension thật** vào prompt mỗi agent (vd "dimension: security"), KHÔNG ghi chữ `config.workflow.review_dimensions` vào prompt. Dimension mặc định (`["security","correctness","convention"]`):
 - **security**: injection (query tham số hoá?), XSS/escape output, CSRF/permission check, type cast, secret leak.
-- **correctness**: symbol/method tồn tại (`xd://mcp__serena_find_symbol`), logic, runtime, config key/DB column đúng.
+- **correctness**: symbol/method tồn tại (`mcp__serena_find_symbol`), logic, runtime, config key/DB column đúng.
 - **convention**: `AGENTS.md` + `agents/DECISIONS.md`/`PREFERENCES.md`, naming, tách file, error-handling.
 
 Scope = file phase này đụng (từ PLAN). Barrier → gộp findings.
 Có lỗi → fix (main thread hoặc spawn) → re-review tới sạch. Phase nhỏ → 1 reviewer tổng hợp cũng được.
 **Chấm chéo khác model:** thêm 1 reviewer lens `correctness` với `model` khác nhà cung cấp so với model đã code phase (truyền `model` trong item `task`; chọn từ `~/.config/8sync/models.toml` / `modelRoles` của omp, vd model đang gán cho vai `commit`). Prompt: bảng AC literal + `git diff <first>..<last>` của phase + log test — "AC nào code KHÔNG thỏa hoặc test không thực sự đo?". Máy không có model khác → ghi STATE Log "cross-model review: không có model khác", không bỏ qua im lặng.
 
-**Nhúng UC + AC + nguồn vào prompt reviewer:** mỗi prompt kèm Requirement scope + bảng AC literal (từ Step 0) + đoạn đặc tả nguyên văn mà các AC trỏ tới + đoạn bản đồ (R16) của vùng phase đụng + yêu cầu: "Ngoài lens <dimension>, soát code có thỏa đúng UC/AC và nguyên văn nguồn thuộc lens này không (vd security lens ↔ AC/BR nào về permission/inject); báo UC/AC/mã nguồn nào code KHÔNG thỏa kèm `file:line`." Reviewer trả findings gắn UC-ID/AC-NN/mã nguồn khi liên quan. Nhúng R10 literal (dùng code-intel qua `xd://` device định vị, tóm tắt output dài).
+**Nhúng UC + AC + nguồn vào prompt reviewer:** mỗi prompt kèm Requirement scope + bảng AC literal (từ Step 0) + đoạn đặc tả nguyên văn mà các AC trỏ tới + đoạn bản đồ (R16) của vùng phase đụng + yêu cầu: "Ngoài lens <dimension>, soát code có thỏa đúng UC/AC và nguyên văn nguồn thuộc lens này không (vd security lens ↔ AC/BR nào về permission/inject); báo UC/AC/mã nguồn nào code KHÔNG thỏa kèm `file:line`." Reviewer trả findings gắn UC-ID/AC-NN/mã nguồn khi liên quan. Nhúng R10 literal (dùng code-intel (CLI `codegraph` / MCP tool chạy bằng lệnh `bash`) định vị, tóm tắt output dài).
 
 ## Step 2 — Test (theo tier, fan-out per-component nếu nhiều)
 

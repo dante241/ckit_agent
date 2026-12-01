@@ -239,7 +239,7 @@ pub(crate) fn ensure_codegraph_init(root: &Path) {
 /// not reinstall or re-register a server the user turned off, and it deregisters
 /// any lingering `mcpServers` entry. Remove the name from `disabledServers` to let
 /// harness manage the server again.
-fn mcp_opted_out(home: &Path, name: &str) -> bool {
+pub(crate) fn mcp_opted_out(home: &Path, name: &str) -> bool {
     std::fs::read_to_string(home.join(".omp/agent/mcp.json"))
         .ok()
         .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
@@ -536,71 +536,12 @@ pub(crate) fn ensure_omp_model_roles(home: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Seed the `tools.*` keys in `~/.omp/agent/config.yml` that make the STEP-0
-/// code-intel devices (cbm/serena) ship full docs/schemas in the prompt:
-/// `xdev: true`, `xdevDocs: builtins` (omp ≥18 defaults to `catalog`, which ignores
-/// the inline list and shows one-line summaries only) and `xdevInlineDevices`.
-/// `codegraph_explore` is left out: its inline doc steers the agent to a ~50 KB call
-/// for lookups the `codegraph query|node` CLI answers in a few hundred bytes.
-/// Key-presence idempotent: each key is added only when absent, so user-authored
-/// values win; inserted UNDER an existing `tools:` block so `approvalMode` etc.
-/// survive. Deliberately does NOT seed `approvalMode: yolo` — auto-approving every
-/// tool is an autonomy/security choice left to the user.
-pub(crate) fn ensure_mcp_tools_visible(home: &Path) -> Result<()> {
-    const DEVICES: &[&str] = &[
-        "mcp__codebase_memory*_search_graph",
-        "mcp__codebase_memory*_trace_path",
-        "mcp__codebase_memory*_get_architecture",
-        "mcp__codebase_memory*_get_code_snippet",
-        "mcp__codebase_memory*_search_code",
-        "mcp__serena_find_symbol",
-        "mcp__serena_find_referencing_symbols",
-        "mcp__serena_get_symbols_overview",
-    ];
-    let cfg = home.join(".omp/agent/config.yml");
-    if let Some(p) = cfg.parent() { std::fs::create_dir_all(p)?; }
-    let s = std::fs::read_to_string(&cfg).unwrap_or_default();
-    let has = |key: &str| s.lines().any(|l| l.trim_start().starts_with(key));
-    let mut block = String::new();
-    if !has("xdev:") { block.push_str("  xdev: true\n"); }
-    if !has("xdevDocs:") { block.push_str("  xdevDocs: builtins\n"); }
-    if !has("xdevInlineDevices:") {
-        block.push_str("  xdevInlineDevices:\n");
-        for d in DEVICES { block.push_str(&format!("    - \"{d}\"\n")); }
-    }
-    if block.is_empty() {
-        ui::skip("STEP-0 inline devices", "tools.xdev/xdevDocs/xdevInlineDevices already set");
-        return Ok(());
-    }
-    std::fs::write(&cfg, insert_under_tools(&s, block.trim_end()))?;
-    ui::ok("STEP-0 code-intel devices inlined (tools.xdevDocs: builtins + xdevInlineDevices)");
-    Ok(())
-}
-
-/// Insert `block` (already indented) right under the top-level `tools:` key,
-/// creating the key at EOF when absent.
-fn insert_under_tools(s: &str, block: &str) -> String {
-    if s.lines().any(|l| l.starts_with("tools:")) {
-        let mut out = s
-            .lines()
-            .map(|l| if l.starts_with("tools:") { format!("{l}\n{block}") } else { l.to_string() })
-            .collect::<Vec<_>>()
-            .join("\n");
-        if !out.ends_with('\n') { out.push('\n'); }
-        return out;
-    }
-    let mut out = s.to_string();
-    if !out.is_empty() && !out.ends_with('\n') { out.push('\n'); }
-    out.push_str(&format!("\ntools:\n{block}\n"));
-    out
-}
-
 /// Deploy the omp hooks into `~/.omp/agent/hooks/pre/` — the user-scope directory
 /// omp discovers (`~/.omp/hooks/pre/` is NOT scanned; hooks there never ran):
 /// - `<NS>-recall.ts`: injects the live STATE at every prompt and into compaction.
-/// - `<NS>-code-intel.ts`: blocks the first grep/read on code per prompt until a
-///   code-intel device ran (a retry of the same call passes); appends a codegraph
-///   hint to definition-lookup grep results (`function foo\(`, `class Foo`) without blocking.
+/// - `<NS>-code-intel.ts`: blocks the first code grep per prompt in the main session
+///   until a code-intel call ran (a retry of the same call passes); definition-lookup
+///   greps (`function foo\(`, `class Foo`), `read` and subagents are never blocked.
 /// Removes the legacy copy from the undiscovered dir. Idempotent (byte-identical skip).
 pub(crate) fn ensure_hooks(home: &Path) -> Result<()> {
     let dir = home.join(".omp/agent/hooks/pre");
@@ -667,8 +608,13 @@ pub(crate) fn ensure_mcp_spec(home: &Path) -> Result<()> {
 /// Register serena (LSP-based semantic code toolkit) as an omp MCP server, giving
 /// the agent symbol-level find + precise edits — token-cheaper than blind file
 /// reads/rewrites. Launched via `uvx` (always-latest, no install); bootstraps
-/// `uv` if absent. Skipped (and any stale entry purged) only if uv can't install.
+/// `uv` if absent. Skipped (and any stale entry purged) if uv can't install or
+/// `serena` is listed in `disabledServers`.
 pub(crate) fn ensure_serena_mcp(env: &env_detect::Env) -> Result<()> {
+    if mcp_opted_out(&env.home, "serena") {
+        ui::skip("serena MCP", "in disabledServers — left removed (not registered)");
+        return deregister_omp_mcp(&env.home, "serena");
+    }
     if which::which("uvx").is_err() && which::which("uv").is_err() {
         ensure_uv();
     }
@@ -900,7 +846,7 @@ pub(crate) fn ensure_omp_capabilities_snapshot(home: &Path) -> Result<()> {
     }
     out.push_str("\n## Registered MCP servers — EXACT tool catalog\n\n");
     out.push_str(&format!(
-        "`{}` server(s) in `~/.omp/agent/mcp.json`. Use these BEFORE raw grep/read (STEP 0). omp mounts every MCP tool as an `xd://` device named by its REGISTERED form `mcp__<server-with-underscores>_<tool>` (e.g. `mcp__codebase_memory_mcp_search_graph`, `mcp__serena_find_symbol`): call it with `write` path `xd://<name>` + JSON args as content; `read xd://<name>` returns its schema. `8sync harness` inlines the STEP-0 devices' docs (`tools.xdevDocs: builtins` + `tools.xdevInlineDevices`).\n\n",
+        "`{}` server(s) in `~/.omp/agent/mcp.json`. Use these BEFORE a raw code grep (STEP 0). omp exposes every MCP tool as a `bash` command named by its REGISTERED form `mcp__<server-with-underscores>_<tool>` (e.g. `mcp__codebase_memory_mcp_search_graph`, `mcp__serena_find_symbol`): `<name> --help` prints its usage, then call it with flags or `-j '<json>'`. A project can switch a server off in its own `.omp/mcp.json`, so the session's \"MCP Tool Commands\" list decides what is callable.\n\n",
         mcp_names_sorted.len()
     ));
     for name in &mcp_names_sorted {

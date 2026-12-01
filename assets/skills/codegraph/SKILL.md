@@ -16,7 +16,7 @@ You are running inside a 8sync project that already has `codegraph` installed an
 | One symbol's source + caller/callee trail | `codegraph node <name>` |
 | "What calls `<function>`?" / "what does it call?" | `codegraph callers <symbol>` / `codegraph callees <symbol>` |
 | "What breaks if I change `<symbol>`?" | `codegraph impact <symbol>` |
-| "How does X reach Y" across files, unfamiliar subsystem | MCP `xd://mcp__codegraph_explore` (`{"query": "..."}`) / `codegraph explore <query...>` — ~50 KB of source per call, never to locate or read one symbol |
+| "How does X reach Y" across files, unfamiliar subsystem | MCP `mcp__codegraph_explore` (`{"query": "..."}`) / `codegraph explore <query...>` — ~50 KB of source per call, never to locate or read one symbol |
 
 If `.codegraph/` does NOT exist in cwd → `codegraph init .` (init builds the initial index). `8sync harness init` already does this when it stands up a project; you only need to re-init if the directory has been wiped.
 
@@ -38,7 +38,7 @@ codegraph callers|callees|impact <symbol>
 - `codegraph status` — index freshness + stats. Run when results look stale.
 - `codegraph unlock` — remove a stale lock if indexing is blocked.
 - `codegraph index .` — full rebuild from scratch.
-- `codegraph serve --mcp` — MCP server mode (the harness already mounts it as `xd://mcp__codegraph_explore`).
+- `codegraph serve --mcp` — MCP server mode (the harness already mounts it as `mcp__codegraph_explore`).
 - **Graph as ONE image** (vision models / layout questions): `8sync shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png` — canvas-only React-Flow package graph (`8sync harness web` must be running). Details stay text: `/api/codegraph/overview|search|trace`. Non-vision models can read positions from the shot via `8sync locate` (needs its one-time `8sync locate --setup`; see skill `locate-anything`).
 
 ## 4. Citation convention

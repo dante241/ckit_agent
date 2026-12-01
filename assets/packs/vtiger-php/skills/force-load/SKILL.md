@@ -8,8 +8,8 @@ description: VTiger/PHP skill routing table for this repo — which project skil
 **Bootstrap source of truth = `AGENTS.md`** (core skills `codegraph` → `karpathy-guidelines` → `ponytail` → `8sync-cli`, all global: `skill://<name>`) + `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first, memory, STATE/KNOWLEDGE, doc-hygiene). This skill does not repeat them; it only routes VTiger/PHP tasks to project skills.
 
 ## Code intelligence first
-- codegraph: `.codegraph/` already exists and the watcher keeps it current — `codegraph status` / `codegraph sync` if it looks stale (`codegraph index .` rebuilds from scratch; only when `.codegraph/` is missing). Query via `xd://mcp__codegraph_explore` or CLI `codegraph callers|callees|impact|node|query`.
-- codebase-memory-mcp / serena via `xd://` for search, call paths, references.
+- codegraph: `.codegraph/` already exists and the watcher keeps it current — `codegraph status` / `codegraph sync` if it looks stale (`codegraph index .` rebuilds from scratch; only when `.codegraph/` is missing). Query via `mcp__codegraph_explore` or CLI `codegraph callers|callees|impact|node|query`.
+- codebase-memory-mcp / serena, when the session lists them under "MCP Tool Commands", for search, call paths, references.
 - `read` raw files only when about to edit them.
 
 ## Project rules

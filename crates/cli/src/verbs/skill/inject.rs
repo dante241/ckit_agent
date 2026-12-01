@@ -68,16 +68,14 @@ pub(crate) fn always_on_rank(dirname: &str) -> usize {
     }
 }
 
-/// Always-on skills are read on EVERY session before the first tool call.
+/// Always-on skills lead the force-load block; their body is read when a task matches.
 pub(crate) fn is_always_on(dirname: &str) -> bool {
     always_on_rank(dirname) != usize::MAX
 }
 
-/// CORE always-on skills: small + universal, so their SKILL.md body is read
-/// upfront EVERY session. The remaining always-on skills are specialists —
-/// listed (capability noted) but their body is read lazily, only when a
-/// matching task triggers it (progressive disclosure → leaner, KV-cache-stable
-/// prefix; Anthropic "skills" + Manus KV-cache lessons).
+/// CORE always-on skills: the small, universal engineering set. Ranked first in
+/// the block and reported as their own group by `harness bench`; like every
+/// skill, the body is read only when a matching task triggers it.
 pub(crate) fn always_on_core(dirname: &str) -> bool {
     matches!(dirname, "codegraph" | "karpathy-guidelines" | "ponytail" | "8sync-cli")
 }
@@ -121,7 +119,7 @@ pub(crate) struct ForceLoadStats {
     pub(crate) block: String,
     /// Full block (with on-demand index) for agents without native skill listing.
     pub(crate) full_block: String,
-    pub(crate) core: Vec<PathBuf>,        // CORE always-on — body read upfront every session
+    pub(crate) core: Vec<PathBuf>,        // CORE always-on — body read on trigger
     pub(crate) specialist: Vec<PathBuf>,  // SPECIALIST always-on — body read on trigger
     pub(crate) ondemand: Vec<PathBuf>,    // on-demand visible — body read on trigger
 }
@@ -161,8 +159,7 @@ pub(crate) fn build_force_load(home: &Path, root: &Path) -> ForceLoadStats {
     let mut core: Vec<PathBuf> = Vec::new();
     let mut specialist: Vec<PathBuf> = Vec::new();
     let mut ondemand: Vec<PathBuf> = Vec::new();
-    let mut core_lines = String::new();
-    let mut specialist_lines = String::new();
+    let mut always_lines = String::new();
     let mut ondemand_lines = String::new();
     let mut seen_names: BTreeSet<String> = BTreeSet::new();
     for (p, is_local) in chosen.iter() {
@@ -178,11 +175,10 @@ pub(crate) fn build_force_load(home: &Path, root: &Path) -> ForceLoadStats {
             let abs = p.join(entry);
             if always_on_core(dirname) {
                 core.push(p.clone());
-                core_lines.push_str(&format!("  {}. `{}`\n", core.len(), abs.display()));
             } else {
                 specialist.push(p.clone());
-                specialist_lines.push_str(&format!("- `{}` — `{}`\n", m.name, abs.display()));
             }
+            always_lines.push_str(&format!("- `{}` — `{}`\n", m.name, abs.display()));
         } else {
             // Tech-gated on-demand skill in a project that doesn't use that tech → hide.
             if skill_gated_out(dirname, root) {
@@ -200,11 +196,8 @@ pub(crate) fn build_force_load(home: &Path, root: &Path) -> ForceLoadStats {
             ondemand_lines.push_str(&format!("- `{}` — `{}`\n", m.name, rel));
         }
     }
-    if core.is_empty() {
-        core_lines.push_str("  _(no core skills — run `8sync harness init`)_\n");
-    }
-    if specialist.is_empty() {
-        specialist_lines.push_str("- _(none)_\n");
+    if always_lines.is_empty() {
+        always_lines.push_str("- _(none — run `8sync harness init`)_\n");
     }
     if ondemand.is_empty() {
         ondemand_lines.push_str("- _(none — add via `8sync skill add <github-url>`)_\n");
@@ -221,20 +214,17 @@ pub(crate) fn build_force_load(home: &Path, root: &Path) -> ForceLoadStats {
         "{BEGIN}\n\
 ## 🚨 Rules always-on → `~/.omp/agent/APPEND_SYSTEM.md`\n\
 \n\
-Code-intel-first (codegraph · codebase-memory-mcp · serena qua `xd://` TRƯỚC grep/read) · memory + `agents/STATE.md` · loop C/D/E · doc-hygiene — **định nghĩa đầy đủ, KHÔNG lặp ở đây**: omp nhúng `~/.omp/agent/APPEND_SYSTEM.md` vào MỌI system prompt (không compact). Đọc file đó là luật bất biến.\n\
+Code-intel-first (`codegraph query|node|callers` trong `bash` TRƯỚC khi grep code) · memory + `agents/STATE.md` · loop C/D/E · doc-hygiene — **định nghĩa đầy đủ, KHÔNG lặp ở đây**: omp nhúng `~/.omp/agent/APPEND_SYSTEM.md` vào MỌI system prompt (không compact). Đọc file đó là luật bất biến.\n\
 \n\
-{codegraph_install_hint}## 🧩 Skills — CORE đọc ngay · SPECIALIST + on-demand đọc khi task khớp\n\
+{codegraph_install_hint}## 🧩 Skills — đọc `SKILL.md` khi task khớp\n\
 \n\
 Mỗi skill = 1 directory (Agent Skills open standard) có `SKILL.md` (frontmatter `name`+`description`). Project-local: `.omp/skills/<name>/`; global: `~/.omp/skills/<name>/`. Mỗi skill liệt kê 1 lần.\n\
 \n\
-### ⛔ CORE always-on — mở `SKILL.md` NGAY, trước tool call đầu tiên (thứ tự = ưu tiên, đọc top-down)\n\
-\n\
-{core_lines}\n\
-### 🧩 SPECIALIST always-on — biết khả năng, đọc body KHI task khớp\n\
+### 🧩 Always-on — biết khả năng, đọc body KHI task khớp\n\
 \n\
 `impeccable` BẮT BUỘC mở body ngay khi có việc UI/design/redesign/audit (kèm `references/house/*`); `assp` copy/offer; `taste` chống slop; `image-routing` ảnh/diff/PDF.\n\
 \n\
-{specialist_lines}\n\
+{always_lines}\n\
 ### 🔎 On-demand — tên = trigger; mở `SKILL.md` khi description khớp task\n\
 \n"
     );

@@ -25,7 +25,7 @@ Then ground on state (except for `new`, which creates it):
 - `agents/planning/ACTIVE.md` line 1 → active slug; `agents/planning/<slug>/STATE.md`
   frontmatter (`status`/`active_phase`/`next_action`); `agents/planning/config.json`
   (`workflow.*`, `paths.*`). Obey `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first;
-  always-on skills). Explore with **codegraph / codebase-memory-mcp / serena** via `xd://`
+  always-on skills). Explore with **codegraph / codebase-memory-mcp / serena** (MCP tools run as `bash` commands)
   devices — never grep/Read-all; summarize long tool output (> ~300 lines), never paste it raw.
 
 ## 1. Dispatch (`$ARGUMENTS` first word)

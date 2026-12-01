@@ -952,7 +952,6 @@ function BenchPage() {
               <span className="pct mono">~{data.upfront} tok</span>
             </div>
             {seg("Force-load prefix", data.force_load_prefix)}
-            {seg("CORE skill bodies", data.core_tok)}
             {seg(<>Memory spine <span className="muted">(agents/*.md)</span></>, data.spine_tok)}
           </div>
           <div className="card list">

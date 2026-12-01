@@ -11,7 +11,7 @@ allowed-tools: Bash(glab mr *), Bash(glab api *), Bash(git diff*), Bash(git log*
 
 ## Tools
 
-GitLab: dùng `glab` CLI (không có GitLab MCP được mount). PMS: dùng `xd://mcp__pms_*` (`mcp__pms_tickets`, `mcp__pms_ticket_detail`, `mcp__pms_ticket_update`, `mcp__pms_ticket_status`, `mcp__pms_comments`, `mcp__pms_users`).
+GitLab: dùng `glab` CLI (không có GitLab MCP được mount). PMS: dùng `mcp__pms_*` (`mcp__pms_tickets`, `mcp__pms_ticket_detail`, `mcp__pms_ticket_update`, `mcp__pms_ticket_status`, `mcp__pms_comments`, `mcp__pms_users`).
 
 | Operation | glab CLI |
 |-----------|----------|

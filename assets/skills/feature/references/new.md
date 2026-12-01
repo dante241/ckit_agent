@@ -17,7 +17,7 @@ Scaffold 1 feature lớn mới. Output: `agents/planning/<slug>/` + 4 file + set
 3. **Knowledge lookup (brownfield — BẮT BUỘC, R7)**:
    - Đọc `AGENTS.md` + `agents/PROJECT.md` → tổng thể + stack.
    - Đọc `agents/KNOWLEDGE.md` + `agents/DECISIONS.md` → nghiệp vụ/quyết định module feature sẽ đụng/dùng lại.
-   - **R10 áp dụng**: khi cần khảo cấu trúc module thật (không chỉ đọc memory), dùng `xd://mcp__codegraph_explore` / CLI `codegraph query/impact "<module>"` hoặc `xd://mcp__codebase_memory_mcp_get_architecture` TRƯỚC, KHÔNG grep/read tràn lan toàn module.
+   - **R10 áp dụng**: khi cần khảo cấu trúc module thật (không chỉ đọc memory), dùng `mcp__codegraph_explore` / CLI `codegraph query/impact "<module>"` hoặc `mcp__codebase_memory_mcp_get_architecture` TRƯỚC, KHÔNG grep/read tràn lan toàn module.
    - Mục đích: PROJECT.md ghi đúng "cắm vào module nào", "KHÔNG đụng gì".
 
 4. **Tạo 4 file** từ `templates/` — thay placeholder:

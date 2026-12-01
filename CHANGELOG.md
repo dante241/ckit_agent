@@ -18,6 +18,12 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 ### Fixed
 - **`/pms` "Của tôi" has a filter again (`f`, or click `▼ Lọc` on the top bar).** Tình trạng (multi), Mức ưu tiên and Phân loại narrow the loaded tickets at once, with counts beside each choice; Dự án (the Ticket tab's list, plus PMS search as you type) reloads the inbox with `GET /api/board/pms/mine?project=<id>`, because ticket rows carry no project. Group counters follow every filter; role chip counts follow the project.
 
+### Changed
+- **The code-intel hook only gates a code `grep` in the main session.** `read` (the path is already known) and subagents are never blocked. MCP commands run from `bash` (`mcp__codegraph_explore …`) now count as code-intel, so they unlock the prompt like the `codegraph` CLI does.
+- **RULE #0, the hook message and `~/.omp/capabilities.md` describe MCP tools as `bash` commands** (omp ≥ 19.1) instead of `write xd://…` devices. The bundled skills and the `vtiger-php` pack (`feature`, `codegraph`, `impeccable`, `fix`, `force-load`, `release-check`, `review-pr`, rule `api-v1`) name them the same way. `harness` no longer seeds `tools.xdev`, `tools.xdevDocs` and `tools.xdevInlineDevices`, and `doctor` no longer checks them: omp 19 ignores those keys.
+- **The AGENTS.md skill block has one "Always-on" list, read when a task matches.** The "CORE — open before the first tool call" list is gone; `harness bench` and the dashboard count every skill body as deferred.
+- **`serena` can be switched off for good.** Listing it in `disabledServers` of `~/.omp/agent/mcp.json` now stops `harness` from registering it again, as it already did for `codebase-memory-mcp`; `doctor` reports both as switched off instead of asking to re-run `harness`.
+
 ## [0.1.69] - 2026-11-19
 
 ### Added

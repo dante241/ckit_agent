@@ -8,7 +8,7 @@ description: "Quản lý feature LỚN nhiều phase, nhiều ngày, xuyên sess
 
 > Chống "đi 1 nẻo": tổng thể + vị trí lưu ở FILE (`agents/planning/<slug>/`), không ở context tạm.
 > Mỗi feature lớn = 1 folder. Loop phase: Discuss → Plan → Execute → Verify → Ship.
-> Execute KHÔNG tự dựng engine riêng — nó FEED engine `engine_*` có sẵn của 8sync (thứ tự phụ thuộc, chặn chồng file, verify-gate, doom-loop guard, commit theo file, worktree đã enforce trong code). Trong omp các tool này là device `xd://engine_plan`, `xd://engine_ready`, `xd://engine_next`, `xd://engine_verify`, `xd://engine_advance`, `xd://engine_status`, `xd://engine_worktree` (gọi bằng `write` JSON args); skill viết tắt là `engine_*`.
+> Execute KHÔNG tự dựng engine riêng — nó FEED engine `engine_*` có sẵn của 8sync (thứ tự phụ thuộc, chặn chồng file, verify-gate, doom-loop guard, commit theo file, worktree đã enforce trong code). Trong omp các tool này là lệnh `bash`: `engine_plan`, `engine_ready`, `engine_next`, `engine_verify`, `engine_advance`, `engine_status`, `engine_worktree` (`<tool> --help` một lần, rồi gọi với `-j '<json>'`).
 
 ## Usage
 
@@ -85,7 +85,7 @@ Chi tiết luật + cách spawn subagent discuss: `references/auto.md`.
 ## Neo vào codebase (brownfield) — R7
 
 - Tổng thể dự án: `AGENTS.md` + `agents/PROJECT.md` — KHÔNG mô tả lại.
-- Nghiệp vụ/kiến trúc module: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + `xd://mcp__codebase_memory_mcp_get_architecture` / `xd://mcp__codebase_memory_mcp_search_graph` (MCP tool = `xd://` device, gọi bằng `write` JSON args) — đọc/tra trước khi code.
+- Nghiệp vụ/kiến trúc module: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + `mcp__codebase_memory_mcp_get_architecture` / `mcp__codebase_memory_mcp_search_graph` (MCP tool = lệnh `bash`: `<tool> --help` rồi gọi với flag hoặc `-j '<json>'`) — đọc/tra trước khi code.
 - Convention + quyết định: `AGENTS.md` + `agents/DECISIONS.md` + `agents/PREFERENCES.md`.
 - Project-local skill: `.omp/skills/<name>/SKILL.md`; global: `~/.omp/skills/<name>/SKILL.md`.
 

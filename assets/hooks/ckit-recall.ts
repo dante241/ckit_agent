@@ -31,7 +31,7 @@ export default function (pi: HookAPI): void {
     if (!head) return "";
     return [
       "# ckit recall — obey ~/.omp/agent/APPEND_SYSTEM.md",
-      "Code-intel first (codegraph · codebase-memory-mcp · serena via `xd://`) BEFORE grep/read; recall before / retain durable facts after; browser to verify web/UI.",
+      "Code-intel first (`codegraph query|node|callers` in bash) BEFORE a code grep; recall before / retain durable facts after; browser to verify web/UI.",
       "",
       "## STATE",
       head,

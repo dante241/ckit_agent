@@ -39,7 +39,7 @@ Step 9: Error Pattern Capture      ->  Propose EP-NNN entry -> USER GATE -> appe
 ### Extract Bug Report
 
 1. **From ticket number** (`#NNNNN`):
-   - Use `xd://mcp__pms_ticket_detail` with `{"id": <raw numeric ID>}` (NOT `17x` prefixed)
+   - Use `mcp__pms_ticket_detail` with `{"id": <raw numeric ID>}` (NOT `17x` prefixed)
    - Read ticket title, description, and **check images** (`imagename` field)
    - If ticket has images, read them for visual reference of the bug
    - Extract: module(s), steps to reproduce, expected vs actual behavior

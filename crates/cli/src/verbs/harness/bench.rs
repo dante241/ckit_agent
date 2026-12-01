@@ -61,7 +61,7 @@ fn names(dirs: &[PathBuf]) -> String {
 }
 
 /// Char count of the memory-spine files the agent reads at session start
-/// (part of the per-session upfront budget alongside prefix + CORE bodies).
+/// (part of the per-session upfront budget alongside the prefix).
 fn spine_chars(root: &Path) -> usize {
     ["PROJECT.md", "KNOWLEDGE.md", "STATE.md", "DECISIONS.md", "PREFERENCES.md", "PLAYBOOKS.md"]
         .iter()
@@ -85,7 +85,7 @@ pub(crate) fn harness_bench(env: &env_detect::Env) -> Result<()> {
     // Force-load prefix (always injected into AGENTS.md / CLAUDE.md / …).
     let block_tok = tok(st.block.chars().count());
 
-    // Skill-body budget (SKILL.md bodies the model actually loads).
+    // Skill-body budget (SKILL.md bodies — each read only when a task triggers it).
     let core_tok = tok(sum_body(&st.core));
     let spec_tok = tok(sum_body(&st.specialist));
     let on_tok = tok(sum_body(&st.ondemand));
@@ -93,10 +93,10 @@ pub(crate) fn harness_bench(env: &env_detect::Env) -> Result<()> {
     // Memory spine (PROJECT/KNOWLEDGE/STATE/DECISIONS/PREFERENCES) — read at
     // session start, so it counts toward the per-session upfront budget.
     let spine_tok = tok(spine_chars(&root));
-    // Paid every session (Phase A/B) = prefix + CORE bodies + memory spine.
-    let upfront = block_tok + core_tok + spine_tok;
-    let deferred = spec_tok + on_tok;
-    // Naive baseline (pre-A2): every always-on body (CORE + SPECIALIST) upfront.
+    // Paid every session = prefix + memory spine.
+    let upfront = block_tok + spine_tok;
+    let deferred = core_tok + spec_tok + on_tok;
+    // Naive baseline: every always-on body (CORE + SPECIALIST) upfront.
     let naive = block_tok + core_tok + spec_tok + spine_tok;
     let saved = naive.saturating_sub(upfront);
     let saved_pct = if naive > 0 { saved * 100 / naive } else { 0 };
@@ -113,19 +113,19 @@ pub(crate) fn harness_bench(env: &env_detect::Env) -> Result<()> {
     println!();
     println!("  ── UPFRONT — context paid EVERY session ─────────────────────");
     println!("   force-load prefix        ~{:>6} tok", block_tok);
-    println!("   CORE bodies ({:>2})         ~{:>6} tok   [{}]", st.core.len(), core_tok, names(&st.core));
     println!("   memory spine (6 files)   ~{:>6} tok", spine_tok);
     println!("   ─────────────────────────────────────────");
     println!("   UPFRONT TOTAL            ~{:>6} tok", upfront);
     println!();
     println!("  ── DEFERRED — read only when a task triggers it ─────────────");
+    println!("   CORE bodies ({:>2})         ~{:>6} tok   [{}]", st.core.len(), core_tok, names(&st.core));
     println!("   SPECIALIST bodies ({:>2})   ~{:>6} tok   [{}]", st.specialist.len(), spec_tok, names(&st.specialist));
     println!("   on-demand bodies  ({:>2})   ~{:>6} tok", st.ondemand.len(), on_tok);
     println!("   DEFERRED TOTAL           ~{:>6} tok", deferred);
     println!();
     println!("  ── A2 progressive disclosure ────────────────────────────────");
     println!("   naive  (all always-on upfront) ~{:>6} tok", naive);
-    println!("   Phase A (CORE only upfront)    ~{:>6} tok", upfront);
+    println!("   on trigger (no body upfront)   ~{:>6} tok", upfront);
     println!("   SAVED upfront                  ~{:>6} tok   ({}%)", saved, saved_pct);
     println!();
     println!("  ── footprint reachable on trigger (files on disk) ───────────");
@@ -149,7 +149,7 @@ pub(crate) fn harness_bench(env: &env_detect::Env) -> Result<()> {
 
 /// Advisory shown when the memory spine eats more than half the upfront
 /// budget — the single biggest lever bench exposes (spine grows unbounded
-/// between consolidations; prefix + CORE are fixed by design).
+/// between consolidations; the prefix is fixed by design).
 pub(crate) fn spine_advice(spine_tok: usize, upfront: usize) -> Option<String> {
     if upfront == 0 || spine_tok * 2 <= upfront {
         return None;
@@ -166,7 +166,6 @@ pub(crate) struct BenchMetrics {
     pub upfront: usize,
     pub deferred: usize,
     pub force_load_prefix: usize,
-    pub core_tok: usize,
     pub spine_tok: usize,
     pub naive_tok: usize,
     pub a2_saved_pct: usize,
@@ -186,8 +185,8 @@ pub(crate) fn bench_metrics(home: &std::path::Path) -> Option<BenchMetrics> {
     let spec_tok = tok(sum_body(&st.specialist));
     let on_tok = tok(sum_body(&st.ondemand));
     let spine_tok = tok(spine_chars(&root));
-    let upfront = block_tok + core_tok + spine_tok;
-    let deferred = spec_tok + on_tok;
+    let upfront = block_tok + spine_tok;
+    let deferred = core_tok + spec_tok + on_tok;
     let naive = block_tok + core_tok + spec_tok + spine_tok;
     let saved = naive.saturating_sub(upfront);
     let saved_pct = if naive > 0 { saved * 100 / naive } else { 0 };
@@ -196,7 +195,6 @@ pub(crate) fn bench_metrics(home: &std::path::Path) -> Option<BenchMetrics> {
         upfront,
         deferred,
         force_load_prefix: block_tok,
-        core_tok,
         spine_tok,
         naive_tok: naive,
         a2_saved_pct: saved_pct,

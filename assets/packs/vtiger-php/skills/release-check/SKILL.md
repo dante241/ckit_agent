@@ -31,7 +31,7 @@ eval "$(bash ~/.omp/shared/vtiger/pack/skills/release-check/scripts/source-pms-e
 
 ## Architecture
 
-AI orchestrates, scripts do the heavy lifting. **Không còn dùng `xd://mcp__pms_ticket_detail` 40+ lần** — 1 script Node.js batch-fetch qua PMS CloudWorkApi.
+AI orchestrates, scripts do the heavy lifting. **Không còn dùng `mcp__pms_ticket_detail` 40+ lần** — 1 script Node.js batch-fetch qua PMS CloudWorkApi.
 
 ```
 scripts/
@@ -106,7 +106,7 @@ AI: truyền y nguyên terminal summary + tóm tắt phần **Xem trước pick 
 |------|--------|
 | Scope | CHỈ xử lý MR có `target_branch = master`. Filter ở scan-mrs.sh qua `--target-branch master`. MR vào develop/release-*/hotfix/* bị skip. |
 | Scan labels | Quét **cả** `Dev done` và `Chờ release` — dedupe by iid. Mục đích: re-verify MR đã promote trước đó, bắt trường hợp ticket bị reopen. |
-| AI role | Chỉ orchestrate + read report — KHÔNG gọi `xd://mcp__pms_ticket_detail` |
+| AI role | Chỉ orchestrate + read report — KHÔNG gọi `mcp__pms_ticket_detail` |
 | Script role | Batch fetch, classify, transition label (cả promote + rollback) |
 | Credentials | KHÔNG bao giờ hardcode. Reuse PMS MCP env vars qua `source-pms-env.sh` |
 | Ready statuses | `Wait Close` và `Closed` (title case, exact) |

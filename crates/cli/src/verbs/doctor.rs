@@ -215,6 +215,10 @@ fn check_ai_engines(home: &std::path::Path) {
         ("codegraph", "local indexed code MCP (serve --mcp)"),
         ("codebase-memory-mcp", "semantic graph (search_graph/trace_path/cypher)"),
     ] {
+        if crate::verbs::skill::deploy::mcp_opted_out(home, bin) {
+            ui::skip(&format!("  {}", bin), "in disabledServers — switched off by the user");
+            continue;
+        }
         let has_bin = which::which(bin).is_ok();
         let registered = mcp.contains(&format!("\"{}\"", bin));
         if has_bin && registered {
@@ -231,12 +235,9 @@ fn check_ai_engines(home: &std::path::Path) {
     } else {
         ui::warn("  mnemopi memory OFF — `8sync harness` enables deep project recall (API-only)");
     }
-    if cfg.contains("xdevDocs: builtins") || cfg.contains("xdevDocs: inline") {
-        ui::ok("  STEP-0 code-intel devices inlined (tools.xdevDocs + xdevInlineDevices) — serena/cbm docs in prompt");
-    } else {
-        ui::warn("  tools.xdevDocs unset/catalog — omp ignores xdevInlineDevices, code-intel devices show one-line summaries only (fix: `8sync harness global`)");
-    }
-    if mcp.contains("\"serena\"") && which::which("uvx").is_ok() {
+    if crate::verbs::skill::deploy::mcp_opted_out(home, "serena") {
+        ui::skip("  serena", "in disabledServers — switched off by the user");
+    } else if mcp.contains("\"serena\"") && which::which("uvx").is_ok() {
         ui::ok("  serena registered + runnable via uvx — LSP symbol intel (mcp__serena_find_symbol/…)");
     } else {
         ui::warn("  serena NOT registered/runnable (uvx + mcp.json) — run `8sync harness`");

@@ -157,7 +157,6 @@ pub fn run(a: Args) -> Result<()> {
         try_step("omp-config", yolo, &mut failures, || {
             crate::verbs::skill::deploy::ensure_omp_memory_config(&env.home)?;
             crate::verbs::skill::deploy::ensure_omp_model_roles(&env.home)?;
-            let _ = crate::verbs::skill::deploy::ensure_mcp_tools_visible(&env.home);
             Ok(())
         })?;
         // External tools next — omp is essential (fatal if it can't install);

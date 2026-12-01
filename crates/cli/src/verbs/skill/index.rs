@@ -109,7 +109,7 @@ Bạn đang ở **sub-folder**. Rule + skill force-load đầy đủ KHÔNG lặ
 - **Root rules + skill list:** `{root}`\n\
 - **Rules always-on:** `~/.omp/agent/APPEND_SYSTEM.md` (omp nhúng vào MỌI system prompt)\n\
 \n\
-**Always-on (đọc trước tool call đầu tiên, ĐÚNG thứ tự):** {chain}.\n\
+**Always-on (đọc body khi task khớp):** {chain}.\n\
 SKILL.md ở `<root>/.omp/skills/<name>/` hoặc `~/.omp/skills/<name>/`.\n\
 \n\
 **Cách tận dụng (bắt buộc):** `codegraph` cho mọi explore code (query/callers/callees — KHÔNG grep) · \
