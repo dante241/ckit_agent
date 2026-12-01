@@ -12,6 +12,9 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Fixed
+- **`/auto` no longer tells the agent to prefer serena edits.** The execute step still named serena after it became off by default.
+
 ## [0.1.71] - 2026-12-01
 
 ### Changed
