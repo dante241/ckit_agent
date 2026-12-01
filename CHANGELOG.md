@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.70] - 2026-12-01
+
 ### Added
 - **`/pms` remembers each tab's filter and sort.** Của tôi, Ticket and Task each keep what you picked in `~/.cache/ckit/pms-filters.json` and open with it next time. While anything is filtered, the top bar shows **`✕ Xoá lọc`** (click, or press `x`) to drop it; the panel's "Xoá hết bộ lọc" does the same and is remembered too.
 
