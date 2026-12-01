@@ -12,6 +12,9 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Changed
+- **`vtiger-php` pack: exemplar files are confirmed.** Nine skills drop the "pending review" note on their exemplar list, `config` now points at the `SSOIntegrationConfig` Settings page, and `integration` names a webhook and a public entry point to copy.
+
 ### Fixed
 - **`/auto` no longer tells the agent to prefer serena edits.** The execute step still named serena after it became off by default.
 

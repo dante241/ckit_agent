@@ -142,7 +142,7 @@ return new class extends CPMigration_Base_Model {
 };
 ```
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - Migration tạo bảng (tung.nguyen 2/2): `modules/CPMigration/migrations/2026.04.11.10.26.43_AddReportViewSharingTables.php`
 - Migration init DB feature (Tin Bui 2/2): `modules/CPMigration/migrations/2024.12.27.11.47.26_InitDBForSocialAdsFeature.php`

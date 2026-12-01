@@ -81,7 +81,7 @@ $marks = generateQuestionMarks($values);
 - [DateTime Handling](references/datetime.md) - DB↔User format conversion, timezones
 - [Performance Optimization](references/performance.md) - Indexing, query optimization, caching
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - Helper Data (SQL/pquery chuẩn, tung.nguyen 7/7): `modules/CPMasterPlan/helpers/Data.php`
 - Helper Logic (tung.nguyen 5/5): `modules/CPMasterPlan/helpers/Logic.php`

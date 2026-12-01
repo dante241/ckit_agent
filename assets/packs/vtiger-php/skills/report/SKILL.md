@@ -394,7 +394,7 @@ return [
 - `export` - Excel/CSV/PDF export
 - `migration` - Database migrations for report registration
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - Base class ĐỌC TRƯỚC (Tin Bui): `modules/Reports/custom/BaseFixedReportHandler.php`
 - Report handler mẫu (Tin Bui): `modules/Reports/custom/TicketSummaryByStatusReportHandler.php`

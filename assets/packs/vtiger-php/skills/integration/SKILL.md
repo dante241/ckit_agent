@@ -84,6 +84,8 @@ class CPAPIIntegration_Facebook_Channel extends CPAPIIntegration_Channel {
 - Handler mẫu: `include/Webservice/CloudBotApi/CustomerServiceApiHandler.php`
 - Router mẫu (sub-handler): `include/Webservice/CloudBotApiHandler.php`
 - Channel mẫu: `modules/CPAPIIntegration/channels/TMS.php`
+- Webhook mẫu: `include/Webhooks/MailboxConnector.php`; webhook tổng đài: `include/Webhooks/CloudFoneConnector.php` (chi tiết ở skill `callcenter`)
+- Entry point public mẫu: `include/EntryPoints/HealthCheck.php`
 
 ## Verify
 

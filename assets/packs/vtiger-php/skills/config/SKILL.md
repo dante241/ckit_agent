@@ -90,11 +90,10 @@ See [Config View reference](./references/config-view.md) for full code examples 
 - [User Preferences](./references/user-config.md) — Users_Preferences_Model, per-user settings
 - [Config Globals](./references/config-globals.md) — $GLOBALS, vglobal(), config files
 
-## Exemplars (PENDING REVIEW by user)
+## Exemplars
 
-> ⚠️ Chưa tìm được exemplar thuần Tín Bùi/Tùng Nguyễn cho domain này — file dưới là code tác giả khác, dùng tạm đến khi user chỉ định file chuẩn.
-
-- Config module hoàn chỉnh (view + helper + ajax): `modules/CPChatbotConfig/` (views/ChatbotConfig.php, helpers/Logic.php, views/ChatbotConfigAjax.php)
+- Trang cấu hình admin trong Settings (Tùng Nguyễn), bốn file cùng tên: `modules/Settings/Vtiger/views/SSOIntegrationConfig.php`, `actions/SaveSSOIntegrationConfig.php`, `tpls/SSOIntegrationConfig.tpl`, `resources/SSOIntegrationConfig.js`
+- Config nằm trong module riêng (view + helper + ajax): `modules/CPChatbotConfig/` (views/ChatbotConfig.php, helpers/Logic.php, views/ChatbotConfigAjax.php)
 
 ## Verify
 

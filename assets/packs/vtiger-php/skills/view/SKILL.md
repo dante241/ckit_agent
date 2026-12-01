@@ -219,7 +219,7 @@ Ajax:      checkPermission → process
 - [CSS/JS Inclusion](references/css-js.md) - File separation rules, asset loading
 - [Smarty Templates](references/smarty-tpl.md) - TPL syntax, translation, partials
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - Custom view chuẩn CustomView_Base_View (tung.nguyen): `modules/CPMasterPlan/views/MasterPlanView.php`
 - Ajax view (tung.nguyen): `modules/CPMasterPlan/views/ViewAjax.php`

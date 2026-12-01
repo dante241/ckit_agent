@@ -91,7 +91,7 @@ The loader converts `:` to `.` and `resolveNameToPath()` maps dots to directorie
 - [Language Files](references/language-files.md) — File creation, team routing
 - [Translation Patterns](references/translation-patterns.md) — PHP/JS/TPL usage, placeholders, common strings
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - File ngôn ngữ chuẩn 2 array LBL/JS (tung.nguyen 9/9): `languages/vn_vn/CPMasterPlan.php` + bản `languages/en_us/CPMasterPlan.php`
 

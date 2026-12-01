@@ -304,7 +304,7 @@ jQuery(document).on('click', '.update-so-status-btn', function(e) {
 - [modals.md](references/modals.md) — Modal dialogs and popups
 - [form-validation.md](references/form-validation.md) — Form validation patterns
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - JS controller custom view (tung.nguyen 5/5): `modules/CPMasterPlan/resources/MasterPlanView.js`
 - JS EditView (tung.nguyen 4/4): `modules/CPMasterPlan/resources/EditView.js`

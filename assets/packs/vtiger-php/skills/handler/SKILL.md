@@ -142,7 +142,7 @@ QuickRepair (`modules/Vtiger/actions/QuickRepair.php`) globs `modules/*/Handlers
 - [Event Handler](references/event-handler.md) - Event semantics, field access, examples
 - [Registration](references/registration.md) - HandlersRegister.php, batch handler, Quick Repair, troubleshooting
 
-## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn — PENDING REVIEW by user)
+## Exemplars (ưu tiên code Tín Bùi / Tùng Nguyễn)
 
 - Handler chuẩn (tung.nguyen 2/2): `modules/CPMasterPlan/handlers/CPMasterPlanHandler.php`
 - Batch handler (Tuyen Tran + tin/tung touch 4/11 — đối chiếu thêm): `modules/HelpDesk/handlers/HelpDesksBatchHandler.php` (registered via `$batchHandlerName` in `modules/HelpDesk/HandlersRegister.php`)
