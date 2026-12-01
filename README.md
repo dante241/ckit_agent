@@ -67,9 +67,9 @@ tools on PATH first (all cross-platform, no Arch/pacman involved):
   `ckit setup` installs both via `bun add -g` / `npm install -g`.
 - **`winget`** (ships with Windows 10/11) — used for GitHub CLI (`gh`), needed by
   `ckit ship`.
-- **`uv`** (optional, https://astral.sh/uv) — powers the `serena`
-  MCP server; `ckit setup` bootstraps it via uv's PowerShell installer if
-  missing. Skipped cleanly if unavailable (serena is just left out).
+- **`uv`** (optional, https://astral.sh/uv) — runs the optional `serena`
+  MCP server; bootstrapped only after `ckit harness mcp serena on`
+  (serena is off by default).
 
 ```powershell
 # with bun or Node installed:
@@ -135,17 +135,15 @@ After `ckit setup`, a few files control omp:
 | `~/.config/ckit/models.toml` | Which model per role/task class (plan · review · debug · code · trivial) for `ckit ai` |
 | `~/.omp/agent/mcp.json` | Registered MCP servers — managed by `ckit harness` |
 
-**Verify the MCP tooling** — open a session (`ckit .`) and run `/mcp list`. On macOS/Linux all four connect; on Windows `codebase-memory-mcp` may be skipped (no installer yet):
+**Verify the MCP tooling** — open a session (`ckit .`) and run `/mcp list`:
 
 ```text
 Configured MCP Servers
 User level (~/.omp/agent/mcp.json):
-  codebase-memory-mcp  ● connected [stdio]
   codegraph            ● connected [stdio]
-  serena               ● connected [stdio]
 ```
 
-If any is missing or disconnected, re-run `ckit harness`, then `ckit doctor`. (On Windows, `codebase-memory-mcp` may be skipped — no installer yet.)
+If it is missing or disconnected, re-run `ckit harness`, then `ckit doctor`. `codebase-memory-mcp` and `serena` are **off by default**: `ckit harness mcp <name> on` registers one, `off` removes it again (on Windows `codebase-memory-mcp` has no installer yet). Upgrading removes the entries an earlier ckit registered; an entry you edited yourself is kept.
 
 **Migrate from Claude Code** — import an existing project's session; Mnemopi (omp's per-project long-term memory) then recalls/retains as you work:
 
@@ -209,6 +207,7 @@ System packages (`pacman -Syu`) are **not** run automatically — you decide whe
 | `ckit harness eval [--baseline] [--runs N]` | Run the quality task-suite through omp (incl. ticket-style multi-file bugs); the grader and hidden tests land only after the agent finishes. `--runs N` reports pass rate + flaky tasks; `--baseline` saves the reference |
 | `ckit harness toolstats` | SQLite tracker: optimizer rate (codegraph/cbm/serena) vs fallback (grep/read) + failures per tool |
 | `ckit harness compaction [pct\|300k]` | View/set the omp auto-compaction threshold: a percent of the context window, or a token count (`300k`), which omp honours over the percent. Subagents inherit it |
+| `ckit harness mcp [<name> on\|off]` | List / switch the optional MCP servers (`codebase-memory-mcp`, `serena`). Both are off by default; the choice is kept in `~/.config/ckit/mcp.toml` |
 | `ckit harness model [k v]` | View/edit `~/.config/ckit/models.toml` (routing for `/auto` + `ckit ai`) |
 | `ckit harness model save\|use <name>` | Snapshot / restore omp's whole `modelRoles` set (switch model presets in one command) |
 

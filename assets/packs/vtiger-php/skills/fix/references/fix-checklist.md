@@ -14,7 +14,7 @@
 |------|--------|--------|---------|
 | 1. Classify | YES | YES | YES |
 | 2. Load Skills | SKILL.md only | SKILL.md + refs | SKILL.md + refs |
-| 3. Investigate | codegraph / grep quick | Serena trace chain | debugger agent |
+| 3. Investigate | codegraph / grep quick | codegraph callers/callees chain | debugger agent |
 | 4. TodoList | Lite todolist | todolist + user gate | todolist + user gate |
 | 5. Fix | Direct edit | Direct edit | Direct edit (from report) |
 | 6. Review | Built-in check | code-reviewer agent | code-reviewer agent |

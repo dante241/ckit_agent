@@ -3,7 +3,7 @@
 //! needed for the rule layer):
 //!   ~/.omp/skills                          → skill library (one dir per skill, read every session)
 //!   ~/.omp/agent/APPEND_SYSTEM.md           → appended to EVERY omp system prompt
-//!   MCP servers (codegraph · cbm · serena) + recall/code-intel hooks + capabilities
+//!   MCP server codegraph (cbm · serena only when switched on) + recall/code-intel hooks + capabilities
 //! plus the Anthropic token-optimizer defaults:
 //!   compaction 50% (only if unset) ·
 //!   byte-stable APPEND_SYSTEM writes (identical ⇒ skip) so the system prefix
@@ -116,7 +116,7 @@ pub(crate) fn harness_global(
     // 5. Summary — what now applies to every omp session on this machine.
     ui::ok("omp rules are now GLOBAL — every omp session in every project gets:");
     ui::info("  • ~/.omp/agent/APPEND_SYSTEM.md appended to EVERY system prompt (code-intel-first, never compacted)");
-    ui::info("  • skills @ ~/.omp/skills · MCP: codegraph · codebase-memory · serena");
+    ui::info("  • skills @ ~/.omp/skills · MCP: codegraph (codebase-memory-mcp · serena: `8sync harness mcp <name> on`)");
     ui::info("  • MCP tools run as `bash` commands — `mcp__<server>_<tool> --help`, then flags or `-j '<json>'`");
     ui::info("  • token optimizer: compaction 50% · stable prefix → Anthropic prompt-cache hits");
     if sweep.is_none() {

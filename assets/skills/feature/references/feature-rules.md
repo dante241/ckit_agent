@@ -46,7 +46,7 @@ Mỗi phase có 🎯 Goal + ✅ Acceptance Criteria (AC-NN, đo được) trong 
 ## R7 — Neo vào codebase (brownfield)
 
 - Tổng thể: `AGENTS.md` + `agents/PROJECT.md` — KHÔNG mô tả lại.
-- Nghiệp vụ/kiến trúc: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + codebase-memory-mcp (`mcp__codebase_memory_mcp_get_architecture`, `mcp__codebase_memory_mcp_search_graph`) — tra trước khi code module.
+- Nghiệp vụ/kiến trúc: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + `mcp__codegraph_explore` — tra trước khi code module.
 - Convention + quyết định: `AGENTS.md` + `agents/DECISIONS.md` + `agents/PREFERENCES.md`.
 - Không mô tả lại thứ đã có trong các nguồn trên; trích dẫn (vd "theo `agents/DECISIONS.md` đã chốt X").
 
@@ -61,15 +61,14 @@ Commit **atomic mỗi task xong** trong `go`: sau `engine_verify` PASS → `engi
 
 Mọi thao tác TÌM/HIỂU/ĐỊNH VỊ code (không phải sắp EDIT ngay) → dùng code-intelligence engine TRƯỚC grep/Read thô, theo đúng RULE #0 (`~/.omp/agent/APPEND_SYSTEM.md`). Áp dụng cho **CẢ main thread LẪN MỌI subagent** (`scout` ở `plan.md` Step 2, `task` executor ở `execute.md`, reviewer/tester ở `ship.md`, discuss subagent ở `auto.md`). Ưu tiên:
 
-MCP tool là **lệnh `bash`**, KHÔNG phải top-level tool: `<tool> --help` một lần, rồi gọi với flag hoặc `-j '<json>'` (vd `mcp__codebase_memory_mcp_search_graph -j '{"project":"…","query":"…"}'`). Chỉ gọi server có trong danh sách "MCP Tool Commands" của session.
+MCP tool là **lệnh `bash`**, KHÔNG phải top-level tool: `<tool> --help` một lần, rồi gọi với flag hoặc `-j '<json>'` (vd `mcp__codegraph_explore -j '{"query":"…"}'`). Chỉ gọi server có trong danh sách "MCP Tool Commands" của session.
 
 1. **codegraph** — `mcp__codegraph_explore` (1 call = source + call path + blast radius) hoặc CLI `codegraph query/callers/callees/impact "<symbol|query>"`. Skill: `~/.omp/skills/codegraph/SKILL.md`.
-2. **codebase-memory-mcp**: `mcp__codebase_memory_mcp_search_graph` (tham số `semantic_query`), `…_trace_path`, `…_get_architecture`, `…_detect_changes`, `…_query_graph`, `…_get_code_snippet` (tiền tố `mcp__codebase_memory_mcp_`). Server chưa connected → dùng codegraph, KHÔNG loay hoay grep.
-3. **serena** (LSP): `mcp__serena_find_symbol`, `mcp__serena_find_referencing_symbols`, `mcp__serena_get_symbols_overview` để định vị + `mcp__serena_replace_symbol_body` để sửa symbol-level. Chỉ `read` raw file khi SẮP SỬA nó (read-before-edit) — KHÔNG dùng read/grep để survey.
-4. Output lớn (>~300 dòng: log/diff/test dump/kết quả research) → tóm tắt phần liên quan TRƯỚC khi đưa vào context/báo cáo — không dump thô.
+2. **codebase-memory-mcp / serena** — mặc định TẮT (bật: `8sync harness mcp <tên> on`). Chỉ khi session liệt kê chúng: `mcp__codebase_memory_mcp_search_graph` / `…_trace_path` / `…_get_architecture`, `mcp__serena_find_symbol` / `…_find_referencing_symbols`. Không có → codegraph + `lsp`, KHÔNG loay hoay grep. Chỉ `read` raw file khi SẮP SỬA nó (read-before-edit) — KHÔNG dùng read/grep để survey.
+3. Output lớn (>~300 dòng: log/diff/test dump/kết quả research) → tóm tắt phần liên quan TRƯỚC khi đưa vào context/báo cáo — không dump thô.
 
 **Subagent KHÔNG tự biết luật này** (không đọc APPEND_SYSTEM, không kế thừa session context — chỉ thấy prompt bạn soạn, giống R3). Khi spawn BẤT KỲ subagent nào cần tìm/hiểu code, prompt BẮT BUỘC nhúng 2 lớp:
-- (a) **Chỉ thị literal**: "MCP tool là lệnh `bash` — `<tool> --help` rồi gọi với flag hoặc `-j '<json>'`. Dùng `mcp__codegraph_explore` / CLI `codegraph query/callers/callees/impact \"<query>\"` hoặc codebase-memory-mcp (`mcp__codebase_memory_mcp_search_graph` / `_trace_path` / `_get_architecture`) / serena (`mcp__serena_find_symbol`) để tìm/hiểu/định vị code TRƯỚC — KHÔNG grep/read thô để khảo sát. Chỉ read file khi sắp sửa đổi nó. Nếu output/log/test result dài (>300 dòng), tóm tắt phần liên quan trong báo cáo cuối, không dump thô."
+- (a) **Chỉ thị literal**: "MCP tool là lệnh `bash` — `<tool> --help` rồi gọi với flag hoặc `-j '<json>'`. Dùng `mcp__codegraph_explore` / CLI `codegraph query/callers/callees/impact \"<query>\"` để tìm/hiểu/định vị code TRƯỚC — KHÔNG grep/read thô để khảo sát. Chỉ read file khi sắp sửa đổi nó. Nếu output/log/test result dài (>300 dòng), tóm tắt phần liên quan trong báo cáo cuối, không dump thô."
 - (b) Nếu subagent type có quyền đọc skill (đa số có tool Read) → thêm: "Đọc `~/.omp/skills/codegraph/SKILL.md` nếu cần chi tiết cách dùng."
 
 Vi phạm (subagent grep/Read tràn lan để survey thay vì code-intel, hoặc dump log thô >300 dòng vào báo cáo) = lệch quy tắc dự án, không phải style nit — sửa ngay khi phát hiện, không đợi review pass mới bắt.

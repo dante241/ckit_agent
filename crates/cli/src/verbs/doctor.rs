@@ -199,10 +199,11 @@ fn check_portability() {
 }
 
 /// Verify the token-optimization stack is installed AND registered with omp so
-/// the loop actually uses it ("luôn xài"): codegraph (local index) + the omp MCP
-/// engine codebase-memory-mcp (semantic graph). A missing or unregistered
-/// engine silently defeats STEP 0 token discipline — flag it with the one-command fix.
+/// the loop actually uses it ("luôn xài"): codegraph (local index + MCP). The
+/// optional MCP servers (codebase-memory-mcp · serena) are checked only when the
+/// user switched them on.
 fn check_ai_engines(home: &std::path::Path) {
+    use crate::verbs::skill::deploy;
     ui::info("AI engines (token-optimization stack — STEP 0):");
     if which::which("codegraph").is_ok() {
         let ver = env_detect::cmd_version("codegraph", &["--version"]).unwrap_or_default();
@@ -217,6 +218,10 @@ fn check_ai_engines(home: &std::path::Path) {
     ] {
         if crate::verbs::skill::deploy::mcp_opted_out(home, bin) {
             ui::skip(&format!("  {}", bin), "in disabledServers — switched off by the user");
+            continue;
+        }
+        if deploy::OPTIONAL_MCPS.contains(&bin) && !deploy::mcp_opted_in(home, bin) {
+            ui::skip(&format!("  {}", bin), &format!("MCP off by default — `8sync harness mcp {} on`", bin));
             continue;
         }
         let has_bin = which::which(bin).is_ok();
@@ -235,8 +240,10 @@ fn check_ai_engines(home: &std::path::Path) {
     } else {
         ui::warn("  mnemopi memory OFF — `8sync harness` enables deep project recall (API-only)");
     }
-    if crate::verbs::skill::deploy::mcp_opted_out(home, "serena") {
+    if deploy::mcp_opted_out(home, "serena") {
         ui::skip("  serena", "in disabledServers — switched off by the user");
+    } else if !deploy::mcp_opted_in(home, "serena") {
+        ui::skip("  serena", "MCP off by default — `8sync harness mcp serena on`");
     } else if mcp.contains("\"serena\"") && which::which("uvx").is_ok() {
         ui::ok("  serena registered + runnable via uvx — LSP symbol intel (mcp__serena_find_symbol/…)");
     } else {

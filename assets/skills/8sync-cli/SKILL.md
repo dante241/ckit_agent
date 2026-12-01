@@ -77,7 +77,7 @@ Hai lớp, dùng cả hai:
 
 ## 5. Token discipline
 
-- File code > 800 dòng → dùng outline (`codegraph node <file> --symbols-only`, serena symbols overview) thay vì đọc cả file.
+- File code > 800 dòng → dùng outline (`codegraph node <file> --symbols-only`) thay vì đọc cả file.
 - Tool output dài → tóm tắt vào nháp trước, rồi mới đọc slice cụ thể.
 - Đừng dump `git log`/`ls -la` toàn bộ; gọi với filter cụ thể.
 

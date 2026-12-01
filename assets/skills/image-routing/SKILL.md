@@ -54,7 +54,7 @@ Two directions, one rule: **pick the modality that fits the content.**
   eval global instead: `tab = await browser.open(url)` → `tab.screenshot(...)`).
 - **`8sync pdf-img <file>`** — PDF pages → PNGs (poppler).
 - **Memory the OCR-Memory way** (arXiv 2604.26622): use an image to LOCATE a segment (the graph /
-  an indexed page), then fetch the CONTENT as exact text from codebase-memory-mcp or the file.
+  an indexed page), then fetch the CONTENT as exact text from codegraph or the file.
   Image to find, text to read — never OCR precise content back out of a picture.
 
 ## Examples

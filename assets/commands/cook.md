@@ -19,7 +19,7 @@ Obey `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first; always-on skills). REJEC
 ## 0. Ground (token-lean)
 Read `agents/STATE.md` + recent `failure:` in `agents/KNOWLEDGE.md`. `--resume` → also read the
 existing `.omp/plans/<ticket>-<slug>/todolist.md` and resume at the first unchecked task.
-Explore with **codegraph / codebase-memory-mcp / serena** — never grep/Read-all;
+Explore with **codegraph** — never grep/Read-all;
 Summarize long tool output (> ~300 lines); never paste it raw.
 
 ## 1. Classify + knowledge lookup (Phase 1–1.5)
@@ -29,7 +29,7 @@ Summarize long tool output (> ~300 lines); never paste it raw.
   `actual_result` + `imagename` images (read them for UI/bug reference).
 - Inline `"..."` → parse directly; ask only if genuinely ambiguous.
 - Classify: `feature` / `bugfix` / `config` / `report` / `integration`. A `bugfix` runs the
-  Debugging path — locate via codegraph/serena, reproduce, fix root cause, confirm the repro no
+  Debugging path — locate via codegraph, reproduce, fix root cause, confirm the repro no
   longer triggers.
 - Complexity: `simple` ≤3 files · `medium` ≤10 · `complex` >10 (override with `--simple` /
   `--complex`).
@@ -41,8 +41,8 @@ Summarize long tool output (> ~300 lines); never paste it raw.
 Auto-load the matching VTiger domain skills (open their `SKILL.md`; lite=SKILL.md only for
 simple, full=+`references/` for medium/complex): view / action / database / field / migration /
 language / handler / cron / config / integration / report / notification / export / ui / module /
-inventory / error-handling / testing. Research token-lean: serena symbols → codegraph
-callers/deps → cbm architecture; spawn a `scout` for unfamiliar modules. Skip research for
+inventory / error-handling / testing. Research token-lean: codegraph `query` symbols →
+`callers`/`impact` deps → `explore` architecture; spawn a `scout` for unfamiliar modules. Skip research for
 known-pattern CRUD.
 
 ## 3. Plan + gates (Phase 4–6.5)
@@ -71,11 +71,11 @@ After the plan is approved, **delegate execution to the engine** (like `/feature
      DDL migration / language / config / CSS → `verify-only` (`php -l` + review) · UI (TPL/JS) →
      E2E via the **browser** tool. `--skip-test` drops the tier (keep `php -l`).
 2. Loop `engine_next → implement → engine_verify {taskId} → engine_advance {taskId}`:
-   - **Implement** at the right size — prefer serena symbol-level edits over whole-file rewrites.
+   - **Implement** at the right size — prefer small targeted edits over whole-file rewrites.
      Enforce **file separation** (NO inline CSS/JS): CSS→`modules/<M>/resources/<V>.css`; JS
      core→`layouts/v7/modules/<M>/resources/<V>.js`, custom→`modules/<M>/resources/<V>.js`; TPL
      core→`layouts/v7/modules/<M>/<V>.tpl`, custom→`modules/<M>/tpls/<V>.tpl`. Runtime-check
-     before advancing: parent/base methods exist (serena `find_symbol`), classes in
+     before advancing: parent/base methods exist (`codegraph query <name>`), classes in
      `extends`/`new` exist, DB columns match schema, config keys valid.
    - `engine_verify` runs the gate. FAILED → fix the CAUSE and re-verify with a DIFFERENT fix (2
      identical fails warn, 3 BLOCK the task — no-progress guard). BLOCKED → diagnose the output, then

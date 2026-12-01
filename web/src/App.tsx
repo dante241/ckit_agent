@@ -589,11 +589,11 @@ function EnginesPage() {
   const { data, isLoading, error } = useQuery({ queryKey: ["engines"], queryFn: api.engines });
   const engines: { key: keyof Omit<Engines, "mnemopi_on">; label: string; hint: string }[] = [
     { key: "codegraph", label: "codegraph", hint: "local code index (read/find)" },
-    { key: "cbm", label: "codebase-memory", hint: "semantic graph" },
-    { key: "serena", label: "serena", hint: "full-CRUD file tool" },
+    { key: "cbm", label: "codebase-memory", hint: "semantic graph (Codegraph page); MCP server off by default" },
+    { key: "serena", label: "serena", hint: "LSP symbol tools; MCP server off by default" },
   ];
   return (
-    <Page title="Engines" sub="Token-opt + file-CRUD stack. Absent engines fall back to slow grep/read.">
+    <Page title="Engines" sub="Token-opt stack. Without codegraph the agent falls back to slow grep/read; `ckit harness mcp <name> on` adds an optional server.">
       <EngineRunBoard />
       {isLoading || !data ? <Loading rows={4} /> : error ? <ErrorState message={(error as Error).message} /> : (
         <div className="grid">

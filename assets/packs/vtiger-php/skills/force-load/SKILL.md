@@ -9,7 +9,7 @@ description: VTiger/PHP skill routing table for this repo — which project skil
 
 ## Code intelligence first
 - codegraph: `.codegraph/` already exists and the watcher keeps it current — `codegraph status` / `codegraph sync` if it looks stale (`codegraph index .` rebuilds from scratch; only when `.codegraph/` is missing). Query via `mcp__codegraph_explore` or CLI `codegraph callers|callees|impact|node|query`.
-- codebase-memory-mcp / serena, when the session lists them under "MCP Tool Commands", for search, call paths, references.
+- codebase-memory-mcp / serena (off by default), when the session lists them under "MCP Tool Commands", for search, call paths, references.
 - `read` raw files only when about to edit them.
 
 ## Project rules

@@ -1,7 +1,7 @@
 ---
 name: auto
 argument-hint: '[<goal> | status | resume]'
-description: 8sync autonomous engine — decompose a goal into slices/tasks and run to DONE on omp core via the code-enforced engine_* tools (durable state, verify-with-retry gate, git worktree). Right-sized, token-lean (codegraph/cbm/serena), ponytail/karpathy discipline.
+description: 8sync autonomous engine — decompose a goal into slices/tasks and run to DONE on omp core via the code-enforced engine_* tools (durable state, verify-with-retry gate, git worktree). Right-sized, token-lean (codegraph), ponytail/karpathy discipline.
 ---
 
 # /auto — run to done on the 8sync engine
@@ -11,14 +11,14 @@ description: 8sync autonomous engine — decompose a goal into slices/tasks and 
 You drive the **8sync-engine** (model-callable `engine_*` tools). It owns the durable plan state, the verify gate, and worktrees in CODE — you supply judgement. Obey `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first; always-on skills).
 
 ## 0. Ground (token-lean)
-Read `agents/STATE.md` + the recent `failure:` entries in `agents/KNOWLEDGE.md`. Explore with **codegraph / codebase-memory-mcp / serena** — never grep/Read-all. Summarize long tool output (> ~300 lines); never paste it raw.
+Read `agents/STATE.md` + the recent `failure:` entries in `agents/KNOWLEDGE.md`. Explore with **codegraph** — never grep/Read-all. Summarize long tool output (> ~300 lines); never paste it raw.
 
 ## 1. Right-size first (ponytail)
 Trivial / small (a few files, clear path) → just do it, no engine ceremony. Medium / large / multi-slice → use the engine.
 
 ## 2. Research, then plan (research is INTEGRATED into planning)
 First **research** the unknowns so the plan is grounded — never guess:
-- Scout the codebase: **codegraph** (callers/deps/impact) + **codebase-memory-mcp** (architecture) + **serena** (symbols).
+- Scout the codebase: **codegraph** (`query` symbols · `callers`/`impact` deps · `explore` architecture).
 - Domain/external unknowns: **feynman** skills (`deep-research` / `autoresearch` / `literature-review`) + `web_search` / `last30days`. Log decisions under `## Assumptions` in `agents/STATE.md`.
 Then call **engine_plan** with the goal + slices; each slice's atomic tasks; each task's `verify` commands = the project's REAL lint/test/build (this is the gate). A task without `verify` is REJECTED unless marked `trivial: true` (docs/static config only). Bug fixes and behaviour changes with an automated test: `red: true` + `tests: [test paths]` (inside `files`) + `spec` (the acceptance criteria the tests must check — a red task without it is REJECTED). Put the goal's Definition-of-Done in `criteria` (one observable line each): the plan is not DONE until each has evidence. Smallest-first.
 

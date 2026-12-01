@@ -25,7 +25,7 @@ description: "Fix a bug end-to-end following the debugging flow. Handles bug ana
 ```
 Step 1: Receive & Classify Bug     ->  Analyze report, assess bug complexity
 Step 2: Load Skills                ->  Auto-detect relevant skills from bug context
-Step 3: Investigate                ->  Locate root cause (Serena / debugger agent)
+Step 3: Investigate                ->  Locate root cause (codegraph / debugger agent)
 Step 4: Create TodoList            ->  Plan directory + todolist (ALL levels)
 Step 5: Fix Implementation         ->  Apply fix with mandatory checks
 Step 6: Code Review                ->  Security, performance, correctness
@@ -53,7 +53,7 @@ Step 9: Error Pattern Capture      ->  Propose EP-NNN entry -> USER GATE -> appe
 | Level | Criteria | Flow |
 |-------|----------|------|
 | `simple` | Single file, obvious cause, clear fix | Step 1 -> 3(quick) -> 4(lite) -> 5 -> 6(built-in) -> 7(verify-only/E2E) -> 8 |
-| `medium` | 2-5 files, needs call chain tracing | Step 1 -> 2 -> 3(Serena trace) -> 4 -> 5 -> 6(reviewer) -> 7(must-test/E2E) -> 8 |
+| `medium` | 2-5 files, needs call chain tracing | Step 1 -> 2 -> 3(codegraph trace) -> 4 -> 5 -> 6(reviewer) -> 7(must-test/E2E) -> 8 |
 | `complex` | Cross-module, unclear cause, intermittent | Step 1 -> 2 -> 3(debugger agent) -> 4 -> 5 -> 6(reviewer) -> 7(must-test via tester agent + E2E if UI) -> 8 |
 
 **Complexity can be overridden** with `--simple`, `--medium`, or `--complex` flags.
@@ -109,9 +109,9 @@ Auto-detect required skills from bug context:
 
 ### Medium Bug (2-5 files, needs tracing)
 
-1. Use Serena `get_symbols_overview` on suspected file(s)
-2. Use `find_symbol` to locate the entry point (controller/view/action)
-3. Use `find_referencing_symbols` to trace the call chain:
+1. Use `codegraph node <file> --symbols-only` on suspected file(s)
+2. Use `codegraph query <name>` to locate the entry point (controller/view/action)
+3. Use `codegraph callers <name>` / `codegraph callees <name>` to trace the call chain:
    - Controller -> Model -> Helper -> Database
    - View -> Template -> JavaScript -> AJAX -> Action
 4. Read symbol bodies along the chain until root cause is found
@@ -126,7 +126,7 @@ Auto-detect required skills from bug context:
    - Work context: `<git root path>`
 2. Read debugger report for root cause analysis
 3. If debugger cannot identify root cause:
-   - Try manual investigation with Serena
+   - Try manual investigation with codegraph (`callers` / `impact`)
    - Check git blame for recent changes: `git log --oneline -20 -- <suspected-files>`
    - If still unclear, ask user for more context
 
@@ -212,7 +212,7 @@ _(filled in Step 8)_
 ### Mandatory Checks (after each file)
 
 1. **`php -l <file>`** on every modified PHP file
-2. **Method existence:** If calling parent/base methods, verify with Serena `find_symbol`
+2. **Method existence:** If calling parent/base methods, verify with `codegraph query <name>`
 3. **File separation:** NO inline CSS/JS in PHP/TPL — if fix needs CSS/JS changes, use separate files
 4. **SQL verification:** If fix involves SQL changes, test on real DB via MCP mysql tools
 5. **No side effects:** Verify fix doesn't break related functionality using `find_referencing_symbols`
@@ -244,7 +244,7 @@ Quick self-check (no code-reviewer agent):
 Spawn `code-reviewer` agent on all modified files with the checklist below:
 
 **Runtime correctness:**
-- [ ] Method/function exists (Serena `find_symbol`)
+- [ ] Method/function exists (`codegraph query <name>`)
 - [ ] Class exists for `extends`/`new`
 - [ ] DB columns match schema (`DESCRIBE table` via MCP)
 

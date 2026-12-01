@@ -156,7 +156,7 @@
       </article>
       <article class="card">
         <h3><span class="dot"></span>Code intelligence</h3>
-        <p>codegraph + codebase-memory MCP index your repo so the AI answers “where / what / impact” in one call — far fewer tokens than grep. <code>ckit harness</code> wires it up per project.</p>
+        <p>codegraph indexes your repo so the AI answers “where / what / impact” in one call — far fewer tokens than grep. <code>ckit harness</code> wires it up per project.</p>
       </article>
       <article class="card">
         <h3><span class="dot"></span>Context-aware</h3>
@@ -199,8 +199,8 @@ ckit doctor            # verify</code></pre>
           </div>
           <p style="color:var(--muted); font-size:13.5px; margin:12px 0 0;">
             <code>ckit setup</code> needs these on PATH first (all cross-platform): <b>bun</b> (or Node <code>npm</code>) for
-            <code>omp</code> + <code>codegraph</code>, <b>winget</b> for <code>gh</code>, and optional <b>uv</b> for the
-            serena MCP server. Arch-only profiles &amp; the kitty session are Linux-only and skipped.
+            <code>omp</code> + <code>codegraph</code>, <b>winget</b> for <code>gh</code>, and <b>uv</b> only if you switch the optional
+            serena MCP server on. Arch-only profiles &amp; the kitty session are Linux-only and skipped.
           </p>
         </div>
       </div>
@@ -285,31 +285,29 @@ ckit .
         </div>
         <div class="card">
           <h3><span class="dot"></span>Verify MCP inside omp</h3>
-          <p style="color:var(--muted); font-size:13.5px; margin:0 0 10px;">Open a session (<code>ckit .</code>), then run <code>/mcp list</code>. On macOS/Linux all four connect; on Windows <code>codebase-memory-mcp</code> may be skipped (no installer yet):</p>
+          <p style="color:var(--muted); font-size:13.5px; margin:0 0 10px;">Open a session (<code>ckit .</code>), then run <code>/mcp list</code>:</p>
           <div class="codeblock">
             <span class="lbl">/mcp list</span>
 <pre><code>Configured MCP Servers
 User level (~/.omp/agent/mcp.json):
-  codebase-memory-mcp  ● connected [stdio]
-  codegraph            ● connected [stdio]
-  serena               ● connected [stdio]</code></pre>
+  codegraph            ● connected [stdio]</code></pre>
           </div>
-          <p style="color:var(--dim); font-size:12.5px; margin:10px 0 0;">A server missing or not connected? Re-run <code>ckit harness</code> to re-register, then <code>ckit doctor</code>. On Windows, <code>codebase-memory-mcp</code> may be skipped (no installer yet).</p>
+          <p style="color:var(--dim); font-size:12.5px; margin:10px 0 0;">Missing or not connected? Re-run <code>ckit harness</code> to re-register, then <code>ckit doctor</code>. <code>codebase-memory-mcp</code> and <code>serena</code> are off by default — see below.</p>
         </div>
       </div>
 
       <h3 style="font-size:15px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:24px 0 6px;">MCP servers — when &amp; how they install</h3>
-      <p class="lede">You never install these by hand. <code>ckit setup</code> installs them once; every <code>ckit harness</code> and <code>ckit harness global</code> re-checks + re-registers (idempotent — skips if present). Best-effort: a failed one is skipped and de-registered, never aborting setup.</p>
+      <p class="lede">You never install these by hand. <code>ckit setup</code> installs them once; every <code>ckit harness</code> and <code>ckit harness global</code> re-checks + re-registers (idempotent — skips if present). Best-effort: a failed one is skipped and de-registered, never aborting setup. <code>codebase-memory-mcp</code> and <code>serena</code> are <b>off by default</b>: <code>ckit harness mcp &lt;name&gt; on</code> registers one, <code>off</code> removes it again. Upgrading removes the entries an earlier ckit registered; an entry you edited yourself is kept.</p>
       <table>
-        <thead><tr><th>Server</th><th>Role</th><th>Installed via</th></tr></thead>
+        <thead><tr><th>Server</th><th>Role</th><th>Default</th><th>Installed via</th></tr></thead>
         <tbody>
-          <tr><td><code>codegraph</code></td><td>Local code index — explore / callers / impact (STEP 0)</td><td>upstream <code>curl | sh</code> installer (Windows skipped)</td></tr>
-          <tr><td><code>codebase-memory-mcp</code></td><td>Semantic graph — search_graph / trace_path / query_graph / architecture</td><td>upstream <code>curl | bash</code> installer (no Windows build yet)</td></tr>
-          <tr><td><code>serena</code></td><td>LSP-precise symbol lookup / rename</td><td>runs via <code>uvx</code> — no install, needs <code>uv</code></td></tr>
+          <tr><td><code>codegraph</code></td><td>Local code index — explore / callers / impact (STEP 0)</td><td>on</td><td>upstream <code>curl | sh</code> installer (Windows skipped)</td></tr>
+          <tr><td><code>codebase-memory-mcp</code></td><td>Semantic graph — search_graph / trace_path / query_graph / architecture</td><td>off</td><td>upstream <code>curl | bash</code> installer (no Windows build yet); the binary is still installed for the dashboard's Codegraph page</td></tr>
+          <tr><td><code>serena</code></td><td>LSP-precise symbol lookup / rename</td><td>off</td><td>runs via <code>uvx</code> — no install, needs <code>uv</code></td></tr>
         </tbody>
       </table>
       <p class="lede" style="margin-top:10px;">All <b>stdio</b> transport: each omp session spawns its <b>own</b> copy (not a shared daemon), and the code-index servers auto-index the repo on first connect — that's the brief RAM/CPU spike at session start. Registration is written to <code>~/.omp/agent/mcp.json</code>; servers you turn off live under <code>disabledServers</code> there.</p>
-      <p class="lede" style="margin-top:10px;"><b>Remove one for good</b> (e.g. reclaim the multi-GB <code>codebase-memory-mcp</code> graph): add it to <code>disabledServers</code> — <code>ckit harness</code> honors that and never reinstalls/re-registers it.</p>
+      <p class="lede" style="margin-top:10px;"><b>Remove one for good</b> (e.g. stop the <code>codebase-memory-mcp</code> binary install and reclaim its multi-GB graph): add it to <code>disabledServers</code> — <code>ckit harness</code> honors that and never reinstalls/re-registers it, even after <code>ckit harness mcp &lt;name&gt; on</code>.</p>
       <div class="codeblock">
 <pre><code># 1. tell omp + ckit to drop it (honored on every `ckit harness`)
 jq '.disabledServers = ((.disabledServers // []) + ["codebase-memory-mcp"] | unique)' \

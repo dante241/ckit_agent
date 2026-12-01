@@ -19,7 +19,7 @@ Read, in order (token-lean; summarize anything > ~50 lines):
 2. **`agents/KNOWLEDGE.md`** — the most recent `validated:` / `failure:` entries (append-only, at the tail) so I don't repeat a known dead-end.
 3. **`CHANGELOG.md`** `## [Unreleased]` + top released version; **`git log --oneline -5`** to see what just landed.
 4. If a large feature is active: `agents/planning/ACTIVE.md` → the active slug's `STATE.md`.
-Explore code with **codegraph / codebase-memory-mcp / serena** — never grep/Read-all.
+Explore code with **codegraph** — never grep/Read-all.
 
 ## 3. Prepare the workspace (make it actually runnable HERE)
 Follow the handoff's new-machine runbook + per-machine section. Concretely:

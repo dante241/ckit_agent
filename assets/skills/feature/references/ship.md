@@ -19,7 +19,7 @@ Gate: review/test FAIL → fix → re-run. KHÔNG ship khi fail.
 
 Spawn ĐỒNG THỜI `task` subagent `agent: code-reviewer` (dự án có `.omp/agents/code-reviewer.md`; không có → `agent: reviewer`). Số agent = số phần tử `config.workflow.review_dimensions`; nhúng **tên dimension thật** vào prompt mỗi agent (vd "dimension: security"), KHÔNG ghi chữ `config.workflow.review_dimensions` vào prompt. Dimension mặc định (`["security","correctness","convention"]`):
 - **security**: injection (query tham số hoá?), XSS/escape output, CSRF/permission check, type cast, secret leak.
-- **correctness**: symbol/method tồn tại (`mcp__serena_find_symbol`), logic, runtime, config key/DB column đúng.
+- **correctness**: symbol/method tồn tại (`codegraph query <name>` / `lsp`), logic, runtime, config key/DB column đúng.
 - **convention**: `AGENTS.md` + `agents/DECISIONS.md`/`PREFERENCES.md`, naming, tách file, error-handling.
 
 Scope = file phase này đụng (từ PLAN). Barrier → gộp findings.

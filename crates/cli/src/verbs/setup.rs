@@ -139,7 +139,7 @@ pub fn run(a: Args) -> Result<()> {
         ui::info(&format!("would install omp ({omp_via}) if missing"));
         ui::info("would install paru (AUR helper) if missing");
         ui::info(&format!("would install codegraph ({cg_via}) if missing — best-effort, never aborts setup"));
-        ui::info("would register STEP-0 MCPs (codegraph · codebase-memory · serena) and remove retired zai-vision/headroom");
+        ui::info("would register the codegraph MCP (codebase-memory-mcp · serena only when switched on) and remove retired zai-vision/headroom");
         ui::info("would write skills + register codegraph as a global+local skill");
     } else {
         // Local config first — these write files with NO external-tool dependency,

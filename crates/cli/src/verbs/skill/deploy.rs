@@ -251,10 +251,48 @@ pub(crate) fn mcp_opted_out(home: &Path, name: &str) -> bool {
         .unwrap_or(false)
 }
 
+/// MCP servers `harness` registers only on request (`8sync harness mcp <name> on`).
+pub(crate) const OPTIONAL_MCPS: [&str; 2] = ["codebase-memory-mcp", "serena"];
+
+/// Optional servers the user switched on: `enabled = [...]` in `~/.config/8sync/mcp.toml`.
+fn mcp_optins(home: &Path) -> Vec<String> {
+    std::fs::read_to_string(crate::brand::config_dir(home).join("mcp.toml"))
+        .ok()
+        .and_then(|s| toml::from_str::<toml::Table>(&s).ok())
+        .and_then(|t| {
+            t.get("enabled")
+                .and_then(|v| v.as_array())
+                .map(|a| a.iter().filter_map(|x| x.as_str().map(str::to_string)).collect())
+        })
+        .unwrap_or_default()
+}
+
+/// True if the user switched the optional MCP server `name` on. `disabledServers`
+/// (`mcp_opted_out`) still wins over it.
+pub(crate) fn mcp_opted_in(home: &Path, name: &str) -> bool {
+    mcp_optins(home).iter().any(|n| n == name)
+}
+
+/// Record that the optional MCP server `name` is switched on or off.
+pub(crate) fn set_mcp_opted_in(home: &Path, name: &str, on: bool) -> Result<()> {
+    let mut names = mcp_optins(home);
+    names.retain(|n| n != name);
+    if on {
+        names.push(name.to_string());
+    }
+    names.sort();
+    let mut doc = toml::Table::new();
+    doc.insert("enabled".into(), toml::Value::Array(names.into_iter().map(toml::Value::String).collect()));
+    let dir = crate::brand::config_dir(home);
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join("mcp.toml"), toml::to_string(&doc)?)?;
+    Ok(())
+}
+
 /// Ensure the `codebase-memory-mcp` binary is installed (upstream installer,
-/// binary-only) and registered as an omp MCP server. Mirrors `ensure_codegraph`:
-/// `8sync harness` auto-sets-up code intelligence so the agent gets the graph
-/// tools (search_graph/trace_path/get_architecture/…) with zero manual config.
+/// binary-only): `harness web` reads its graph through the CLI. The omp MCP
+/// server is off by default; it is registered only once the user switched it on,
+/// and an entry ckit wrote earlier is removed otherwise.
 pub(crate) fn ensure_codebase_memory_mcp(env: &env_detect::Env) -> Result<()> {
     // User opt-out: `codebase-memory-mcp` in `disabledServers` means "removed".
     // Honor it so harness never reinstalls/re-registers it behind the user's back.
@@ -283,6 +321,10 @@ pub(crate) fn ensure_codebase_memory_mcp(env: &env_detect::Env) -> Result<()> {
     } else {
         let v = env_detect::cmd_version("codebase-memory-mcp", &["--version"]).unwrap_or_default();
         ui::skip("codebase-memory-mcp", &format!("present ({})", v));
+    }
+    if !mcp_opted_in(&env.home, "codebase-memory-mcp") {
+        ui::skip("codebase-memory-mcp MCP", "off by default — `8sync harness mcp codebase-memory-mcp on` registers it");
+        return retire_default_mcp(&env.home, "codebase-memory-mcp", &[stdio_entry("codebase-memory-mcp", &[], &[])]);
     }
     // Only register when the binary actually resolved — otherwise omp would get
     // a broken MCP entry pointing at a missing command. Purge any stale entry.
@@ -348,26 +390,13 @@ fn register_omp_mcp(
         *servers = serde_json::json!({});
     }
     let smap = servers.as_object_mut().unwrap();
-    let mut desired = serde_json::json!({ "type": "stdio", "command": command, "args": args });
-    // Only emit an `env` key when there are vars — keeps the stored entry for the
-    // env-less servers byte-identical (so the equality self-heal check holds).
-    if !env.is_empty() {
-        let env_obj: serde_json::Map<String, serde_json::Value> = env
-            .iter()
-            .map(|(k, v)| (k.to_string(), serde_json::Value::String(v.to_string())))
-            .collect();
-        desired
-            .as_object_mut()
-            .expect("stdio mcp server is an object")
-            .insert("env".into(), serde_json::Value::Object(env_obj));
-    }
+    let desired = stdio_entry(command, args, env);
     if let Some(cur) = smap.get(name) {
         if cur == &desired {
             ui::skip(name, "already in omp mcp.json");
             return Ok(());
         }
-        let ckit_written =
-            legacy_args.iter().any(|a| cur == &serde_json::json!({ "type": "stdio", "command": command, "args": a }));
+        let ckit_written = legacy_args.iter().any(|a| cur == &stdio_entry(command, a, &[]));
         if !ckit_written {
             ui::skip(name, "customized in omp mcp.json — kept");
             return Ok(());
@@ -381,6 +410,52 @@ fn register_omp_mcp(
     smap.insert(name.to_string(), desired);
     std::fs::write(&mcp_path, serde_json::to_string_pretty(&root)?)?;
     ui::ok(&format!("registered {} MCP → {}", name, mcp_path.display()));
+    Ok(())
+}
+
+/// The `mcp.json` entry ckit writes for a stdio server.
+fn stdio_entry(command: &str, args: &[&str], env: &[(&str, &str)]) -> serde_json::Value {
+    let mut entry = serde_json::json!({ "type": "stdio", "command": command, "args": args });
+    // Only emit an `env` key when there are vars — keeps the stored entry for the
+    // env-less servers byte-identical (so the equality self-heal check holds).
+    if !env.is_empty() {
+        let env_obj: serde_json::Map<String, serde_json::Value> = env
+            .iter()
+            .map(|(k, v)| (k.to_string(), serde_json::Value::String(v.to_string())))
+            .collect();
+        entry
+            .as_object_mut()
+            .expect("stdio mcp server is an object")
+            .insert("env".into(), serde_json::Value::Object(env_obj));
+    }
+    entry
+}
+
+/// Remove the entry of an optional MCP server the user has not switched on, when
+/// it is one of the `written` entries ckit registered (old file saved as
+/// `mcp.json.bak`). Any other entry is the user's own and is kept.
+fn retire_default_mcp(home: &Path, name: &str, written: &[serde_json::Value]) -> Result<()> {
+    let mcp_path = home.join(".omp/agent/mcp.json");
+    let Ok(mut root) = load_omp_mcp(&mcp_path) else {
+        return Ok(());
+    };
+    let Some(smap) = root.get_mut("mcpServers").and_then(|v| v.as_object_mut()) else {
+        return Ok(());
+    };
+    match smap.get(name) {
+        None => return Ok(()),
+        Some(cur) if !written.contains(cur) => {
+            ui::skip(name, "customized in omp mcp.json — kept");
+            return Ok(());
+        }
+        Some(_) => {}
+    }
+    std::fs::copy(&mcp_path, mcp_path.with_extension("json.bak"))?;
+    smap.remove(name);
+    std::fs::write(&mcp_path, serde_json::to_string_pretty(&root)?)?;
+    ui::warn(&format!(
+        "removed `{name}` from omp mcp.json — off by default (old file: mcp.json.bak); `8sync harness mcp {name} on` registers it again"
+    ));
     Ok(())
 }
 
@@ -605,9 +680,28 @@ pub(crate) fn ensure_mcp_spec(home: &Path) -> Result<()> {
     Ok(())
 }
 
-/// Register serena (LSP-based semantic code toolkit) as an omp MCP server, giving
-/// the agent symbol-level find + precise edits — token-cheaper than blind file
-/// reads/rewrites. Launched via `uvx` (always-latest, no install); bootstraps
+const SERENA_ARGS: [&str; 9] = [
+    "--from",
+    "git+https://github.com/oraios/serena",
+    "serena",
+    "start-mcp-server",
+    "--context",
+    "claude-code",
+    "--project-from-cwd",
+    "--enable-web-dashboard",
+    "false",
+];
+const SERENA_ENV: [(&str, &str); 1] = [("SERENA_USAGE_REPORTING", "false")];
+/// Entries earlier ckit versions wrote; these are upgraded in place.
+const SERENA_LEGACY_ARGS: [&[&str]; 3] = [
+    &["--from", "git+https://github.com/oraios/serena", "serena", "start-mcp-server", "--context", "claude-code"],
+    &["--from", "git+https://github.com/oraios/serena", "start-mcp-server", "--context", "claude-code"],
+    &["--from", "git+https://github.com/oraios/serena", "serena-mcp-server", "--context", "ide-assistant"],
+];
+
+/// Register serena (LSP-based semantic code toolkit) as an omp MCP server once
+/// the user switched it on (off by default; an entry ckit wrote earlier is
+/// removed otherwise). Launched via `uvx` (always-latest, no install); bootstraps
 /// `uv` if absent. Skipped (and any stale entry purged) if uv can't install or
 /// `serena` is listed in `disabledServers`.
 pub(crate) fn ensure_serena_mcp(env: &env_detect::Env) -> Result<()> {
@@ -615,33 +709,17 @@ pub(crate) fn ensure_serena_mcp(env: &env_detect::Env) -> Result<()> {
         ui::skip("serena MCP", "in disabledServers — left removed (not registered)");
         return deregister_omp_mcp(&env.home, "serena");
     }
+    if !mcp_opted_in(&env.home, "serena") {
+        ui::skip("serena MCP", "off by default — `8sync harness mcp serena on` registers it");
+        let mut written = vec![stdio_entry("uvx", &SERENA_ARGS, &SERENA_ENV)];
+        written.extend(SERENA_LEGACY_ARGS.iter().map(|a| stdio_entry("uvx", a, &[])));
+        return retire_default_mcp(&env.home, "serena", &written);
+    }
     if which::which("uvx").is_err() && which::which("uv").is_err() {
         ensure_uv();
     }
     if which::which("uvx").is_ok() || which::which("uv").is_ok() {
-        register_omp_mcp(
-            &env.home,
-            "serena",
-            "uvx",
-            &[
-                "--from",
-                "git+https://github.com/oraios/serena",
-                "serena",
-                "start-mcp-server",
-                "--context",
-                "claude-code",
-                "--project-from-cwd",
-                "--enable-web-dashboard",
-                "false",
-            ],
-            &[("SERENA_USAGE_REPORTING", "false")],
-            // Entries earlier ckit versions wrote; these are upgraded in place.
-            &[
-                &["--from", "git+https://github.com/oraios/serena", "serena", "start-mcp-server", "--context", "claude-code"],
-                &["--from", "git+https://github.com/oraios/serena", "start-mcp-server", "--context", "claude-code"],
-                &["--from", "git+https://github.com/oraios/serena", "serena-mcp-server", "--context", "ide-assistant"],
-            ],
-        )
+        register_omp_mcp(&env.home, "serena", "uvx", &SERENA_ARGS, &SERENA_ENV, &SERENA_LEGACY_ARGS)
     } else {
         ui::skip("serena MCP", "needs `uv` (https://astral.sh/uv) — install failed, skipped");
         deregister_omp_mcp(&env.home, "serena")
@@ -1176,5 +1254,76 @@ fn merge_dir_if_new_absent(old: &Path, new: &Path) {
         if !dest.exists() {
             let _ = std::fs::rename(entry.path(), &dest);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn temp_home(tag: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("ckit-deploy-{}-{}", tag, std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join(".omp/agent")).unwrap();
+        dir
+    }
+
+    fn env_for(home: &Path) -> env_detect::Env {
+        env_detect::Env { home: home.to_path_buf(), xdg_config: home.join(".config"), os_id: String::new() }
+    }
+
+    fn write_mcp(home: &Path, v: serde_json::Value) {
+        std::fs::write(home.join(".omp/agent/mcp.json"), serde_json::to_string_pretty(&v).unwrap()).unwrap();
+    }
+
+    fn servers(home: &Path) -> serde_json::Value {
+        let s = std::fs::read_to_string(home.join(".omp/agent/mcp.json")).unwrap();
+        serde_json::from_str::<serde_json::Value>(&s).unwrap()["mcpServers"].clone()
+    }
+
+    #[test]
+    fn serena_written_by_ckit_is_removed_until_switched_on() {
+        let home = temp_home("serena-default");
+        let pms = serde_json::json!({ "type": "stdio", "command": "node", "args": ["pms.js"] });
+        write_mcp(
+            &home,
+            serde_json::json!({ "mcpServers": { "pms": pms, "serena": stdio_entry("uvx", &SERENA_ARGS, &SERENA_ENV) } }),
+        );
+        ensure_serena_mcp(&env_for(&home)).unwrap();
+        assert_eq!(servers(&home), serde_json::json!({ "pms": pms }));
+        assert!(home.join(".omp/agent/mcp.json.bak").is_file());
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn serena_from_an_older_ckit_is_removed_too() {
+        let home = temp_home("serena-legacy");
+        write_mcp(&home, serde_json::json!({ "mcpServers": { "serena": stdio_entry("uvx", SERENA_LEGACY_ARGS[2], &[]) } }));
+        ensure_serena_mcp(&env_for(&home)).unwrap();
+        assert_eq!(servers(&home), serde_json::json!({}));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn a_serena_entry_the_user_wrote_is_kept() {
+        let home = temp_home("serena-custom");
+        let own = serde_json::json!({ "type": "stdio", "command": "serena", "args": ["start-mcp-server"] });
+        write_mcp(&home, serde_json::json!({ "mcpServers": { "serena": own } }));
+        ensure_serena_mcp(&env_for(&home)).unwrap();
+        assert_eq!(servers(&home), serde_json::json!({ "serena": own }));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn switching_a_server_on_and_off_is_remembered_per_server() {
+        let home = temp_home("optin");
+        assert!(!mcp_opted_in(&home, "serena"));
+        set_mcp_opted_in(&home, "serena", true).unwrap();
+        set_mcp_opted_in(&home, "codebase-memory-mcp", true).unwrap();
+        set_mcp_opted_in(&home, "serena", false).unwrap();
+        assert!(!mcp_opted_in(&home, "serena"));
+        assert!(mcp_opted_in(&home, "codebase-memory-mcp"));
+        let _ = std::fs::remove_dir_all(&home);
     }
 }

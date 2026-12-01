@@ -85,7 +85,7 @@ Chi tiết luật + cách spawn subagent discuss: `references/auto.md`.
 ## Neo vào codebase (brownfield) — R7
 
 - Tổng thể dự án: `AGENTS.md` + `agents/PROJECT.md` — KHÔNG mô tả lại.
-- Nghiệp vụ/kiến trúc module: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + `mcp__codebase_memory_mcp_get_architecture` / `mcp__codebase_memory_mcp_search_graph` (MCP tool = lệnh `bash`: `<tool> --help` rồi gọi với flag hoặc `-j '<json>'`) — đọc/tra trước khi code.
+- Nghiệp vụ/kiến trúc module: bản đồ `docs/knowledge/INDEX.md` (R16) + `agents/KNOWLEDGE.md` + `mcp__codegraph_explore` (MCP tool = lệnh `bash`: `<tool> --help` rồi gọi với flag hoặc `-j '<json>'`) — đọc/tra trước khi code.
 - Convention + quyết định: `AGENTS.md` + `agents/DECISIONS.md` + `agents/PREFERENCES.md`.
 - Project-local skill: `.omp/skills/<name>/SKILL.md`; global: `~/.omp/skills/<name>/SKILL.md`.
 
