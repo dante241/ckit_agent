@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.74] - 2026-12-02
+
 ### Changed
 - **Code-intel guidance names methods in full.** `APPEND_SYSTEM.md`, the `codegraph` skill, the code-intel hook message and the vtiger-php rule now say `codegraph callers|callees|impact Class::method`: a bare method name merges every class's same-named method. They also name codegraph's blind spots: an inherited method (`not found`) goes to `lsp definition|references`; string literals, config globals, templates and string-built dispatch go to `grep`.
 
