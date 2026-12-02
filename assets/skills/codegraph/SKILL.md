@@ -14,8 +14,8 @@ You are running inside a 8sync project that already has `codegraph` installed an
 | "Where is `<symbol>` defined?" / fuzzy keyword search | `codegraph query "<symbol>"` (path:line, ~150 B) |
 | "Outline this file before editing" | `codegraph node <file> --symbols-only` |
 | One symbol's source + caller/callee trail | `codegraph node <name>` |
-| "What calls `<function>`?" / "what does it call?" | `codegraph callers <symbol>` / `codegraph callees <symbol>` |
-| "What breaks if I change `<symbol>`?" | `codegraph impact <symbol>` |
+| "What calls `<function>`?" / "what does it call?" | `codegraph callers Class::method` / `codegraph callees Class::method` |
+| "What breaks if I change `<symbol>`?" | `codegraph impact Class::method` |
 | "How does X reach Y" across files, unfamiliar subsystem | MCP `mcp__codegraph_explore` (`{"query": "..."}`) / `codegraph explore <query...>` — ~50 KB of source per call, never to locate or read one symbol |
 
 If `.codegraph/` does NOT exist in cwd → `codegraph init .` (init builds the initial index). `8sync harness init` already does this when it stands up a project; you only need to re-init if the directory has been wiped.
@@ -53,6 +53,12 @@ Use codegraph to **locate**, then `read` to fetch the narrow slice you actually 
 2. `read <best hit's file>:<line-10>-<line+30>` → exact context, no waste.
 
 Never `read` an entire file > 200 lines without checking codegraph first.
+
+Blind spots — switch tool instead of retrying codegraph:
+
+- A bare method name merges every class's same-named method (`callers save` lists callers of all `save`s) → pass `Class::method` (`Class.method` works too).
+- A method defined in a parent class and called on a subclass → `not found` → `lsp definition` at the call site, `lsp references` at the definition.
+- String literals, config globals, templates, string-built dispatch (`new $class`, `$obj->$method()`, routes) → `grep`, excluding tests.
 
 ## 6. After editing
 

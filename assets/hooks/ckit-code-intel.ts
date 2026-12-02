@@ -80,7 +80,7 @@ export default function (pi: ExtensionAPI): void {
       block: true,
       reason:
         "code-intel-first: locate with `bash` `codegraph query <name>` (path:line, ~150 B) or " +
-        "`codegraph node <file> --symbols-only` (outline), then `read path:a-b`. `codegraph callers|impact <name>` for " +
+        "`codegraph node <file> --symbols-only` (outline), then `read path:a-b`. `codegraph callers|impact Class::method` for " +
         "who-calls / what-breaks; `mcp__codegraph_explore` (bash command, ~50 KB source) only for call flow across files. " +
         "If plain-text search is really the right tool, retry the same call — it passes and unlocks this prompt.",
     };

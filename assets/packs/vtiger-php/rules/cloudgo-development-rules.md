@@ -98,7 +98,7 @@ No hook enforces this — check it yourself before finishing and when reviewing.
 
 ### Request Flow and Layers (MANDATORY)
 
-`Trigger → Glue → Business → Data`. Find the glue file from the trigger, then follow the calls (`codegraph callees|callers`) to the layer the change belongs in.
+`Trigger → Glue → Business → Data`. Find the glue file from the trigger, then follow the calls (`codegraph callees|callers <Class>::<method>`; method inherited from a `Vtiger_*` parent → `lsp`) to the layer the change belongs in. Codegraph does not see `.tpl`, JS `mode` → action, `$…Config` globals of `config_override.php`, `vtiger_config` keys or channel/event name strings: `grep` those.
 
 - **Glue** = action, view, event handler, cron service, queue job, webhook, entry point, API handler. It casts input, checks permission, calls Business and shapes the response. No business rule (validation of what is allowed included), no calculation, no SQL.
 - **Business** = `<Domain>::xxxService()` when the feature lives under `domains/` (`rule://domain-glue`); otherwise `<Module>_Logic_Helper` (`helpers/Logic.php`, create it when the module has none).
