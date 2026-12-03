@@ -25,6 +25,12 @@ const ENV_KEY: &str = "NINE_ROUTER_KEY";
 const URL_PLACEHOLDER: &str = "__NINE_ROUTER_URL__";
 /// Env var read for the gateway base URL (e.g. http://<host>:<port>/v1).
 const ENV_URL: &str = "NINE_ROUTER_URL";
+/// Images one request may carry for a Claude model reached through the gateway.
+/// omp gives a provider it has no rule for 5 and, past that, swaps the oldest
+/// image for a placeholder on every new one. That changes early history, so the
+/// whole conversation is written to the prompt cache again each time. 90 is
+/// omp's own limit for Anthropic models behind a non-official endpoint.
+const CLAUDE_IMAGE_BUDGET: u32 = 90;
 
 pub(crate) fn harness_gateway(env: &env_detect::Env, args: &[String]) -> Result<()> {
     let path = env.home.join(".omp/agent/models.yml");
@@ -182,6 +188,100 @@ pub(crate) fn seed_default(path: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// Add the image budget to an already-deployed `models.yml`: the `ckit up` path
+/// for a machine whose file predates it. Returns whether the file changed.
+pub(crate) fn ensure_image_budget(home: &Path) -> Result<bool> {
+    let path = home.join(".omp/agent/models.yml");
+    let Ok(raw) = std::fs::read_to_string(&path) else { return Ok(false) };
+    let Some(patched) = with_image_budget(&raw) else { return Ok(false) };
+    std::fs::write(&path, patched)?;
+    ui::ok(&format!(
+        "models.yml: Claude models now keep {} images per request (omp default 5 rewrote the prompt cache on every new image)",
+        CLAUDE_IMAGE_BUDGET
+    ));
+    Ok(true)
+}
+
+fn indent(line: &str) -> usize {
+    line.len() - line.trim_start_matches(' ').len()
+}
+
+/// A line that carries YAML structure: not blank, not a comment.
+fn significant(line: &str) -> bool {
+    let t = line.trim();
+    !t.is_empty() && !t.starts_with('#')
+}
+
+/// `raw` with `imageCountBudget` added to every Claude model of an
+/// `anthropic-messages` provider that takes images and sets no budget of its
+/// own. `None` when nothing is missing. Every other byte is kept.
+fn with_image_budget(raw: &str) -> Option<String> {
+    let lines: Vec<&str> = raw.split_inclusive('\n').collect();
+    let top = lines.iter().position(|l| l.trim_end() == "providers:")?;
+    let end = (top + 1..lines.len())
+        .find(|&i| significant(lines[i]) && indent(lines[i]) == 0)
+        .unwrap_or(lines.len());
+    let provider_indent = (top + 1..end).find(|&i| significant(lines[i])).map(|i| indent(lines[i]))?;
+    let mut starts: Vec<usize> =
+        (top + 1..end).filter(|&i| significant(lines[i]) && indent(lines[i]) == provider_indent).collect();
+    starts.push(end);
+
+    // (line to insert after, indent of the model's fields)
+    let mut inserts: Vec<(usize, usize)> = Vec::new();
+    for w in starts.windows(2) {
+        let (from, to) = (w[0] + 1, w[1]);
+        let Some(field_indent) = (from..to).find(|&i| significant(lines[i])).map(|i| indent(lines[i])) else {
+            continue;
+        };
+        let anthropic = (from..to).any(|i| {
+            indent(lines[i]) == field_indent
+                && lines[i].trim().strip_prefix("api:").map(|v| v.trim().trim_matches('"')) == Some("anthropic-messages")
+        });
+        if !anthropic {
+            continue;
+        }
+        let mut i = from;
+        while i < to {
+            let Some(id) = lines[i].trim().strip_prefix("- id:") else {
+                i += 1;
+                continue;
+            };
+            let fields = indent(lines[i]) + 2;
+            let next = (i + 1..to).find(|&j| significant(lines[j]) && indent(lines[j]) < fields).unwrap_or(to);
+            let own = |key: &str| {
+                (i + 1..next).find(|&j| indent(lines[j]) == fields && lines[j].trim().starts_with(key))
+            };
+            if id.to_ascii_lowercase().contains("claude") && own("imageCountBudget:").is_none() {
+                if let Some(input) = own("input:").filter(|&j| lines[j].contains("image")) {
+                    inserts.push((input, fields));
+                }
+            }
+            i = next;
+        }
+    }
+    if inserts.is_empty() {
+        return None;
+    }
+
+    let eol = if raw.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut out = String::with_capacity(raw.len() + inserts.len() * 40);
+    let mut pending = inserts.iter().peekable();
+    for (i, line) in lines.iter().enumerate() {
+        out.push_str(line);
+        if let Some(&&(_, fields)) = pending.peek().filter(|(at, _)| *at == i) {
+            pending.next();
+            if !line.ends_with('\n') {
+                out.push_str(eol);
+            }
+            out.push_str(&format!("{}imageCountBudget: {}", " ".repeat(fields), CLAUDE_IMAGE_BUDGET));
+            if line.ends_with('\n') {
+                out.push_str(eol);
+            }
+        }
+    }
+    Some(out)
+}
+
 /// Rotate just the API key in an already-deployed config (every `apiKey:` line),
 /// preserving comments and layout. Creates the file from the template if absent.
 fn set_key(path: &Path, key: &str) -> Result<()> {
@@ -332,5 +432,63 @@ fn mask(k: &str) -> String {
         k.to_string()
     } else {
         format!("{}...{}", &k[..6], &k[k.len() - 4..])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const DEPLOYED: &str = "\
+providers:
+  cloudgo-cc:
+    baseUrl: https://gateway.example/llm/claude/v1
+    api: anthropic-messages
+    models:
+      - id: claude-opus-5-5
+        input: [text, image]
+        thinking:
+          mode: anthropic-adaptive
+      - id: claude-text-only
+        input: [text]
+      - id: claude-mine
+        input: [text, image]
+        imageCountBudget: 20
+  cloudgo-cx:
+    baseUrl: https://gateway.example/llm/codex/v1
+    api: openai-completions
+    models:
+      - id: gpt-6-astra
+        input: [text, image]
+modelRoles:
+  default: cloudgo-cc/claude-opus-5-5
+";
+
+    #[test]
+    fn budget_goes_to_claude_image_models_only_and_only_once() {
+        let patched = with_image_budget(DEPLOYED).expect("one model lacks the budget");
+        let expected = DEPLOYED.replacen(
+            "      - id: claude-opus-5-5\n        input: [text, image]\n",
+            "      - id: claude-opus-5-5\n        input: [text, image]\n        imageCountBudget: 90\n",
+            1,
+        );
+        assert_eq!(patched, expected);
+        assert_eq!(with_image_budget(&patched), None);
+    }
+
+    #[test]
+    fn budget_keeps_crlf_and_a_missing_final_newline() {
+        let raw = "providers:\r\n  p:\r\n    api: \"anthropic-messages\"\r\n    models:\r\n      - id: cc/claude-sonnet-5\r\n        input: [text, image]";
+        assert_eq!(
+            with_image_budget(raw).as_deref(),
+            Some(format!("{raw}\r\n        imageCountBudget: 90").as_str())
+        );
+    }
+
+    #[test]
+    fn bundled_template_already_carries_the_budget() {
+        let tmpl = assets::read("configs/omp/gateway-models.yml").expect("embedded template");
+        assert!(tmpl.contains("imageCountBudget: 90"));
+        assert_eq!(with_image_budget(&tmpl), None);
     }
 }

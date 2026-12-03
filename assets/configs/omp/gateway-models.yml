@@ -10,6 +10,10 @@
 #
 # `__NINE_ROUTER_KEY__` is substituted at apply time from $NINE_ROUTER_KEY (or the
 # previously-deployed key). Edit modelRoles routing via `8sync harness model`, NOT here.
+#
+# `imageCountBudget: 90` on Claude models: without it omp allows this provider 5
+# images per request and swaps the oldest for a placeholder on every new one, which
+# writes the whole conversation to the prompt cache again each time.
 providers:
   9router-cc:
     baseUrl: __NINE_ROUTER_URL__
@@ -21,6 +25,7 @@ providers:
         name: Claude Opus 4.8 (9router)
         reasoning: true
         input: [text, image]
+        imageCountBudget: 90
         contextWindow: 1000000
         maxTokens: 32000
         cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
@@ -32,6 +37,7 @@ providers:
         name: Claude Sonnet 5 (9router)
         reasoning: true
         input: [text, image]
+        imageCountBudget: 90
         contextWindow: 1000000
         maxTokens: 128000
         cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
@@ -43,6 +49,7 @@ providers:
         name: Claude Sonnet 4.6 (9router)
         reasoning: true
         input: [text, image]
+        imageCountBudget: 90
         contextWindow: 1000000
         maxTokens: 64000
         cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
@@ -54,6 +61,7 @@ providers:
         name: Claude Haiku 4.5 (9router)
         reasoning: true
         input: [text, image]
+        imageCountBudget: 90
         contextWindow: 200000
         maxTokens: 64000
         cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
