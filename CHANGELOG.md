@@ -12,6 +12,12 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.76] - 2026-12-03
+
+### Changed
+- **`8sync up` now updates omp too.** It runs `omp update` in the same pass, before applying the release, so a fix that depends on the omp build does not wait for a second command. A failed omp update is reported and does not stop the 8sync update.
+- **A machine behind the latest release updates itself before a session starts.** `8sync .`, `8sync new` and `8sync ai`, run in a terminal, install the newer release (8sync, omp, managed files) and then carry on with the same command on the new binary. The check asks GitHub at most every 6 hours. If the update fails (offline, download error) the session starts on the current version with a warning. Scripts and pipes are not held up, and `8sync up --to <tag>` keeps a machine on that release until the next plain `8sync up`. From this release on, the "update available" notice appears only for a newer release, not for any different one.
+
 ## [0.1.75] - 2026-12-03
 
 ### Fixed
