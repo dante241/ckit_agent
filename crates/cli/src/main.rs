@@ -148,7 +148,16 @@ fn main() -> Result<()> {
         let matches = cmd.get_matches();
         Cli::from_arg_matches(&matches).unwrap_or_else(|e| e.exit())
     };
-    if !matches!(
+    // A verb that starts an omp session first brings this machine to the latest
+    // release; scripts and pipes (no terminal) are never held up by an update.
+    let starts_session = matches!(cli.cmd, Some(Cmd::Here(_)) | Some(Cmd::New(_)) | Some(Cmd::Ai(_)));
+    let on_terminal = {
+        use std::io::IsTerminal as _;
+        std::io::stdin().is_terminal() && std::io::stdout().is_terminal()
+    };
+    if starts_session && on_terminal {
+        verbs::up::require_latest();
+    } else if !matches!(
         cli.cmd,
         Some(Cmd::Up(_)) | Some(Cmd::Setup(_)) | Some(Cmd::Help)
     ) {

@@ -229,7 +229,7 @@ System packages (`pacman -Syu`) are **not** run automatically — you decide whe
 | Command | Description |
 |---|---|
 | `ckit setup` | Install harness + profiles (see Installation) |
-| `ckit up` | Self-update the binary + apply its skills/extensions (`ckit harness global`); omp → `omp update` |
+| `ckit up` | Update the binary + omp (`omp update`) and apply the release's skills/extensions (`ckit harness global`). `ckit .`, `ckit new` and `ckit ai` run it themselves when a newer release is out; `ckit up --to <tag>` holds a version |
 | `ckit doctor` | Health check (kitty remote, omp, helix, gh, configs, profiles, WARP/ufw) |
 | `ckit flow` | Workflow help, ordered by usage step |
 | `ckit help` | Cheatsheet (alias of `ckit` with no args) |

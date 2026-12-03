@@ -57,7 +57,7 @@ pub fn run() -> Result<()> {
     ]);
 
     section("6. MAINTENANCE", &[
-        ("8sync up",                       "self-update 8sync only (omp: `omp update`; no `paru -Syu`)"),
+        ("8sync up",                       "update 8sync + omp (`8sync .`/`new`/`ai` do it themselves when behind; no `paru -Syu`)"),
         ("8sync clean",                    "reclaim disk + tidy caches + CPU/GPU/RAM report (--deep/--timer 1h)"),
         ("8sync doctor",                   "full health check"),
         ("8sync skill",                    "list installed skills + project-local skills"),

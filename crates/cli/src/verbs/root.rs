@@ -118,7 +118,7 @@ pub fn print_cheatsheet() {
 
     println!("\n{}", "LIFECYCLE".bold().yellow());
     rows(&[
-        ("8sync up",      "self-update 8sync only (omp: `omp update`; system pkgs: `paru -Syu`)"),
+        ("8sync up",      "update 8sync + omp (`8sync .`/`new`/`ai` do it themselves when behind; system pkgs: `paru -Syu`)"),
         ("8sync doctor",  "health check: tools, configs, VPN/firewall, applied profiles, overlay status"),
         ("8sync flow",    "same content as this page, ordered by workflow step"),
         ("8sync help",    "show this page (alias of `8sync` with no args)"),

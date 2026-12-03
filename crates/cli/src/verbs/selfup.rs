@@ -25,6 +25,8 @@ fn cache_dir() -> PathBuf {
 
 fn last_check_file() -> PathBuf { cache_dir().join("last_check") }
 fn last_seen_tag_file() -> PathBuf { cache_dir().join("last_seen_tag") }
+/// Present while `ckit up --to <tag>` holds this machine on a chosen release.
+fn pinned_file() -> PathBuf { cache_dir().join("pinned_tag") }
 
 fn build_version() -> &'static str { env!("CARGO_PKG_VERSION") }
 
@@ -38,13 +40,29 @@ fn should_check() -> bool {
     SystemTime::now().duration_since(modified).map(|d| d > CHECK_INTERVAL).unwrap_or(true)
 }
 
-fn touch_check() {
+fn touch_check() { remember(last_check_file(), ""); }
+
+/// Write one state file, creating the cache dir on a machine that has none yet.
+fn remember(file: PathBuf, value: &str) {
     let _ = std::fs::create_dir_all(cache_dir());
-    let _ = std::fs::write(last_check_file(), "");
+    let _ = std::fs::write(file, value);
 }
 
 /// Strip leading `v` from a release tag so it can be compared to CARGO_PKG_VERSION.
 fn strip_v(s: &str) -> &str { s.strip_prefix('v').unwrap_or(s) }
+
+/// `major.minor.patch` of a tag or version; anything else is `None`.
+fn parse_version(s: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = strip_v(s.trim()).split('.').map(|p| p.parse::<u64>().ok());
+    let v = (parts.next()??, parts.next()??, parts.next()??);
+    parts.next().is_none().then_some(v)
+}
+
+/// Whether release `tag` is strictly newer than version `local`. A version that
+/// does not parse never counts, so a source build or an odd tag is left alone.
+fn is_newer(tag: &str, local: &str) -> bool {
+    matches!((parse_version(tag), parse_version(local)), (Some(r), Some(l)) if r > l)
+}
 
 /// Map the running platform to the release asset suffix produced by
 /// `.github/workflows/release.yml` and consumed by `install.sh`.
@@ -150,21 +168,39 @@ fn fetch_latest_release() -> Result<Option<(String, String)>> {
     Ok(None)
 }
 
-/// Cheap auto-check called from main(). Prints a 1-line notice if a newer
-/// release exists. Never blocks for long (5s timeout). Silent on offline.
+/// The latest release tag when it is newer than this binary, and whether this
+/// call asked GitHub. It asks at most once per `CHECK_INTERVAL` (5s timeout,
+/// silent offline); in between, the tag seen last answers.
+fn newer_release() -> Option<(String, bool)> {
+    if std::env::var("SUSYNC_NO_AUTO_CHECK").is_ok() { return None; }
+    let mut asked = false;
+    if should_check() {
+        touch_check();
+        if let Ok(Some((tag, _url))) = fetch_latest_release() {
+            remember(last_seen_tag_file(), &tag);
+            asked = true;
+        }
+    }
+    let tag = std::fs::read_to_string(last_seen_tag_file()).ok()?.trim().to_string();
+    is_newer(&tag, build_version()).then_some((tag, asked))
+}
+
+/// Cheap auto-check called from main(). Prints a 1-line notice when a check
+/// just found a newer release.
 pub fn auto_check_notice() {
-    if std::env::var("SUSYNC_NO_AUTO_CHECK").is_ok() { return; }
-    if !should_check() { return; }
-    touch_check();
-    let local = build_version();
-    let Ok(Some((tag, _url))) = fetch_latest_release() else { return; };
-    let remote = strip_v(&tag);
-    if remote == local { return; }
-    let _ = std::fs::write(last_seen_tag_file(), &tag);
+    let Some((tag, true)) = newer_release() else { return };
     eprintln!(
         "\x1b[33m! ckit update available: v{} → {} — run `ckit up` to install\x1b[0m",
-        local, tag
+        build_version(), tag
     );
+}
+
+/// The release this machine has to install before it starts a session: the
+/// latest one, when newer than this binary. `None` while `ckit up --to <tag>`
+/// pins a release.
+pub fn required_update() -> Option<String> {
+    if pinned_file().exists() { return None; }
+    newer_release().map(|(tag, _)| tag)
 }
 
 /// Force self-update: download the latest release asset and install it.
@@ -210,7 +246,8 @@ pub fn run_self_update(force: bool) -> Result<Option<PathBuf>> {
     verify_downloaded_binary(&tmp, remote)?;
     std::fs::rename(&tmp, &bin_dst)?;
 
-    let _ = std::fs::write(last_seen_tag_file(), &tag);
+    remember(last_seen_tag_file(), &tag);
+    let _ = std::fs::remove_file(pinned_file());
     ui::ok(&format!("installed {} → {}", tag, bin_dst.display()));
     Ok(Some(bin_dst))
 }
@@ -277,14 +314,15 @@ pub fn install_tag(tag: &str) -> Result<Option<PathBuf>> {
     }
     verify_downloaded_binary(&tmp, strip_v(&tag))?;
     std::fs::rename(&tmp, &bin_dst)?;
-    let _ = std::fs::write(last_seen_tag_file(), &tag);
+    remember(last_seen_tag_file(), &tag);
+    remember(pinned_file(), &tag);
     ui::ok(&format!("installed {} → {}", tag, bin_dst.display()));
     Ok(Some(bin_dst))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_suffix_for, verify_downloaded_binary};
+    use super::{asset_suffix_for, is_newer, verify_downloaded_binary};
 
     #[test]
     fn maps_release_asset_suffix_by_platform() {
@@ -296,6 +334,18 @@ mod tests {
         assert_eq!(asset_suffix_for("macos", "x86_64"), Some("-darwin-x86_64"));
         assert_eq!(asset_suffix_for("windows", "amd64"), Some("-windows-x86_64.exe"));
         assert_eq!(asset_suffix_for("freebsd", "x86_64"), None);
+    }
+
+    #[test]
+    fn only_a_strictly_newer_release_counts() {
+        assert!(is_newer("v0.1.76", "0.1.75"));
+        assert!(is_newer("v0.1.10", "0.1.9"));
+        assert!(is_newer("v1.0.0", "0.9.9"));
+        assert!(!is_newer("v0.1.75", "0.1.75"));
+        assert!(!is_newer("v0.1.74", "0.1.75"));
+        assert!(!is_newer("v0.2.0-rc1", "0.1.75"));
+        assert!(!is_newer("", "0.1.75"));
+        assert!(!is_newer("v0.1", "0.1.75"));
     }
 
     #[cfg(unix)]
