@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.75] - 2026-12-03
+
+### Fixed
+- **A new image no longer makes a Claude model on the gateway rewrite the whole prompt cache.** omp allows a provider it has no rule for 5 images per request and, past that, replaces the oldest with `[image omitted: provider image limit]` on every new one. Through the gateway that happened on 79% of turns that followed a screenshot or an imaged tool result (96% after a compaction, measured over 30 days): everything after the system prompt was written to the cache again, and the agent lost its older images. `8sync up` (through `harness global`) now adds `imageCountBudget: 90` to every Claude model of an `anthropic-messages` provider in `~/.omp/agent/models.yml` that takes images and sets no budget of its own. A value you set is kept and no other line changes. The gateway template carries the same line, so `harness gateway apply` and a fresh `setup` write it too. Restart omp afterwards.
+
 ## [0.1.74] - 2026-12-02
 
 ### Changed
