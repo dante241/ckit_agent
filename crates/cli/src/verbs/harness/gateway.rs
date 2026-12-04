@@ -188,17 +188,18 @@ pub(crate) fn seed_default(path: &Path) -> Result<bool> {
     Ok(true)
 }
 
-/// Add the image budget to an already-deployed `models.yml`: the `ckit up` path
-/// for a machine whose file predates it. Returns whether the file changed.
-pub(crate) fn ensure_image_budget(home: &Path) -> Result<bool> {
+/// Add the fields omp needs to the Claude models of an already-deployed
+/// `models.yml`: the `ckit up` path for a machine whose file predates them.
+/// Returns whether the file changed.
+pub(crate) fn ensure_claude_model_fields(home: &Path) -> Result<bool> {
     let path = home.join(".omp/agent/models.yml");
     let Ok(raw) = std::fs::read_to_string(&path) else { return Ok(false) };
-    let Some(patched) = with_image_budget(&raw) else { return Ok(false) };
+    let Some(patched) = with_claude_model_fields(&raw) else { return Ok(false) };
     std::fs::write(&path, patched)?;
-    ui::ok(&format!(
-        "models.yml: Claude models now keep {} images per request (omp default 5 rewrote the prompt cache on every new image)",
-        CLAUDE_IMAGE_BUDGET
-    ));
+    ui::ok(
+        "models.yml: gateway Claude models now carry their API price, a 5-minute promptCache and an image budget, \
+         so omp keeps their prompt cache warm through pauses and long tool calls",
+    );
     Ok(true)
 }
 
@@ -212,10 +213,67 @@ fn significant(line: &str) -> bool {
     !t.is_empty() && !t.starts_with('#')
 }
 
-/// `raw` with `imageCountBudget` added to every Claude model of an
-/// `anthropic-messages` provider that takes images and sets no budget of its
-/// own. `None` when nothing is missing. Every other byte is kept.
-fn with_image_budget(raw: &str) -> Option<String> {
+/// The prompt-cache lifetime (seconds) the gateway's Claude models get: the
+/// 5-minute Anthropic cache. omp only refreshes a cache whose lifetime the model
+/// declares; a custom provider inherits none from omp's own catalog.
+const CLAUDE_PROMPT_CACHE: &str = "promptCache: {short: 300}";
+
+/// USD per 1M tokens (input, output, cache read, 5-minute cache write) the
+/// gateway bills a Claude model at (its `analytics/pricing.json`). omp refreshes
+/// the prompt cache only when that saves money, so a model priced at 0 is never
+/// kept warm.
+fn claude_price(id: &str) -> [f64; 4] {
+    const EXACT: &[(&str, [f64; 4])] = &[
+        ("opus-5-5", [4.0, 20.0, 0.2, 5.0]),
+        ("sonnet-5-5", [2.0, 10.0, 0.1, 2.5]),
+        ("sonnet-5", [2.0, 10.0, 0.2, 2.5]),
+        ("haiku-5-5", [0.1, 0.5, 0.01, 0.125]),
+        ("mythos-5-2", [8.0, 40.0, 0.2, 10.0]),
+        ("fable-5-2", [8.0, 40.0, 0.2, 10.0]),
+        ("fable-5-1", [10.0, 50.0, 0.25, 12.5]),
+        ("fable-5", [10.0, 50.0, 1.0, 12.5]),
+        ("opus-4-1", [15.0, 75.0, 1.5, 18.75]),
+        ("opus-4", [15.0, 75.0, 1.5, 18.75]),
+    ];
+    let base = id.rsplit('/').next().unwrap_or(id).to_ascii_lowercase().replace('.', "-");
+    let mut name = base.trim_start_matches("claude-");
+    name = name.strip_suffix("-thinking").unwrap_or(name);
+    if let Some((head, date)) = name.rsplit_once('-') {
+        if date.len() == 8 && date.bytes().all(|b| b.is_ascii_digit()) {
+            name = head;
+        }
+    }
+    if let Some((_, p)) = EXACT.iter().find(|(n, _)| *n == name) {
+        return *p;
+    }
+    if name.starts_with("opus") {
+        [5.0, 25.0, 0.5, 6.25]
+    } else if name.starts_with("haiku") {
+        [1.0, 5.0, 0.1, 1.25]
+    } else {
+        [3.0, 15.0, 0.3, 3.75]
+    }
+}
+
+/// A `cost: {…}` line whose every price is 0.
+fn zero_cost(line: &str) -> bool {
+    let Some(map) = line.trim().strip_prefix("cost:") else { return false };
+    let Some(inner) = map.trim().strip_prefix('{').and_then(|m| m.strip_suffix('}')) else { return false };
+    inner
+        .split(',')
+        .all(|kv| kv.split_once(':').and_then(|(_, v)| v.trim().parse::<f64>().ok()) == Some(0.0))
+}
+
+/// `raw` with what omp needs on every Claude model of an `anthropic-messages`
+/// provider, added where missing:
+/// - `imageCountBudget` on a model that takes images (omp otherwise allows this
+///   provider 5 images and rewrites the cached conversation on each new one);
+/// - `cost` at the gateway's price, replacing one where every price is 0;
+/// - `promptCache`, so omp refreshes the cache before it expires.
+///
+/// A value the user set is kept and every other byte is kept. `None` when
+/// nothing is missing.
+fn with_claude_model_fields(raw: &str) -> Option<String> {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
     let top = lines.iter().position(|l| l.trim_end() == "providers:")?;
     let end = (top + 1..lines.len())
@@ -226,8 +284,10 @@ fn with_image_budget(raw: &str) -> Option<String> {
         (top + 1..end).filter(|&i| significant(lines[i]) && indent(lines[i]) == provider_indent).collect();
     starts.push(end);
 
-    // (line to insert after, indent of the model's fields)
-    let mut inserts: Vec<(usize, usize)> = Vec::new();
+    // Per line: a replacement for it, and lines to insert after it.
+    let mut replace: Vec<Option<String>> = vec![None; lines.len()];
+    let mut after: Vec<Vec<String>> = vec![Vec::new(); lines.len()];
+    let mut changed = false;
     for w in starts.windows(2) {
         let (from, to) = (w[0] + 1, w[1]);
         let Some(field_indent) = (from..to).find(|&i| significant(lines[i])).map(|i| indent(lines[i])) else {
@@ -251,30 +311,59 @@ fn with_image_budget(raw: &str) -> Option<String> {
             let own = |key: &str| {
                 (i + 1..next).find(|&j| indent(lines[j]) == fields && lines[j].trim().starts_with(key))
             };
-            if id.to_ascii_lowercase().contains("claude") && own("imageCountBudget:").is_none() {
-                if let Some(input) = own("input:").filter(|&j| lines[j].contains("image")) {
-                    inserts.push((input, fields));
+            let id = id.trim().trim_matches('"');
+            if id.to_ascii_lowercase().contains("claude") {
+                let pad = " ".repeat(fields);
+                if own("imageCountBudget:").is_none() {
+                    if let Some(input) = own("input:").filter(|&j| lines[j].contains("image")) {
+                        after[input].push(format!("{pad}imageCountBudget: {CLAUDE_IMAGE_BUDGET}"));
+                        changed = true;
+                    }
+                }
+                let [input, output, read, write] = claude_price(id);
+                let priced =
+                    format!("{pad}cost: {{input: {input}, output: {output}, cacheRead: {read}, cacheWrite: {write}}}");
+                let cost = own("cost:");
+                match cost {
+                    Some(j) if zero_cost(lines[j]) => {
+                        replace[j] = Some(priced);
+                        changed = true;
+                    }
+                    Some(_) => {}
+                    None => {
+                        after[i].push(priced);
+                        changed = true;
+                    }
+                }
+                if own("promptCache:").is_none() {
+                    after[cost.unwrap_or(i)].push(format!("{pad}{CLAUDE_PROMPT_CACHE}"));
+                    changed = true;
                 }
             }
             i = next;
         }
     }
-    if inserts.is_empty() {
+    if !changed {
         return None;
     }
 
     let eol = if raw.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut out = String::with_capacity(raw.len() + inserts.len() * 40);
-    let mut pending = inserts.iter().peekable();
+    let mut out = String::with_capacity(raw.len() + 256);
     for (i, line) in lines.iter().enumerate() {
-        out.push_str(line);
-        if let Some(&&(_, fields)) = pending.peek().filter(|(at, _)| *at == i) {
-            pending.next();
-            if !line.ends_with('\n') {
+        let ending = &line[line.trim_end_matches(['\r', '\n']).len()..];
+        match &replace[i] {
+            Some(text) => {
+                out.push_str(text);
+                out.push_str(ending);
+            }
+            None => out.push_str(line),
+        }
+        for text in &after[i] {
+            if !out.ends_with('\n') {
                 out.push_str(eol);
             }
-            out.push_str(&format!("{}imageCountBudget: {}", " ".repeat(fields), CLAUDE_IMAGE_BUDGET));
-            if line.ends_with('\n') {
+            out.push_str(text);
+            if !ending.is_empty() {
                 out.push_str(eol);
             }
         }
@@ -447,48 +536,69 @@ providers:
     models:
       - id: claude-opus-5-5
         input: [text, image]
+        cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
         thinking:
           mode: anthropic-adaptive
-      - id: claude-text-only
+      - id: cc/claude-haiku-4-5-20251001
         input: [text]
       - id: claude-mine
         input: [text, image]
         imageCountBudget: 20
+        cost: {input: 1, output: 2, cacheRead: 0, cacheWrite: 3}
+        promptCache: {short: 240}
   cloudgo-cx:
     baseUrl: https://gateway.example/llm/codex/v1
     api: openai-completions
     models:
       - id: gpt-6-astra
         input: [text, image]
+        cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}
 modelRoles:
   default: cloudgo-cc/claude-opus-5-5
 ";
 
     #[test]
-    fn budget_goes_to_claude_image_models_only_and_only_once() {
-        let patched = with_image_budget(DEPLOYED).expect("one model lacks the budget");
-        let expected = DEPLOYED.replacen(
-            "      - id: claude-opus-5-5\n        input: [text, image]\n",
-            "      - id: claude-opus-5-5\n        input: [text, image]\n        imageCountBudget: 90\n",
-            1,
-        );
+    fn claude_models_of_anthropic_providers_get_the_missing_fields_once() {
+        let patched = with_claude_model_fields(DEPLOYED).expect("two models lack fields");
+        let expected = DEPLOYED
+            .replacen(
+                "      - id: claude-opus-5-5\n        input: [text, image]\n        cost: {input: 0, output: 0, cacheRead: 0, cacheWrite: 0}\n",
+                "      - id: claude-opus-5-5\n        input: [text, image]\n        imageCountBudget: 90\n        cost: {input: 4, output: 20, cacheRead: 0.2, cacheWrite: 5}\n        promptCache: {short: 300}\n",
+                1,
+            )
+            .replacen(
+                "      - id: cc/claude-haiku-4-5-20251001\n",
+                "      - id: cc/claude-haiku-4-5-20251001\n        cost: {input: 1, output: 5, cacheRead: 0.1, cacheWrite: 1.25}\n        promptCache: {short: 300}\n",
+                1,
+            );
         assert_eq!(patched, expected);
-        assert_eq!(with_image_budget(&patched), None);
+        assert_eq!(with_claude_model_fields(&patched), None);
     }
 
     #[test]
-    fn budget_keeps_crlf_and_a_missing_final_newline() {
+    fn patch_keeps_crlf_and_a_missing_final_newline() {
         let raw = "providers:\r\n  p:\r\n    api: \"anthropic-messages\"\r\n    models:\r\n      - id: cc/claude-sonnet-5\r\n        input: [text, image]";
         assert_eq!(
-            with_image_budget(raw).as_deref(),
-            Some(format!("{raw}\r\n        imageCountBudget: 90").as_str())
+            with_claude_model_fields(raw).as_deref(),
+            Some(
+                "providers:\r\n  p:\r\n    api: \"anthropic-messages\"\r\n    models:\r\n      - id: cc/claude-sonnet-5\r\n        cost: {input: 2, output: 10, cacheRead: 0.2, cacheWrite: 2.5}\r\n        promptCache: {short: 300}\r\n        input: [text, image]\r\n        imageCountBudget: 90"
+            )
         );
     }
 
     #[test]
-    fn bundled_template_already_carries_the_budget() {
+    fn prices_follow_the_gateway_table() {
+        assert_eq!(claude_price("cc/claude-opus-4-8"), [5.0, 25.0, 0.5, 6.25]);
+        assert_eq!(claude_price("claude-opus-4-20250514"), [15.0, 75.0, 1.5, 18.75]);
+        assert_eq!(claude_price("claude-opus-5.5"), [4.0, 20.0, 0.2, 5.0]);
+        assert_eq!(claude_price("claude-opus-5-5-thinking"), [4.0, 20.0, 0.2, 5.0]);
+        assert_eq!(claude_price("claude-fable-5"), [10.0, 50.0, 1.0, 12.5]);
+        assert_eq!(claude_price("claude-sonnet-4-6"), [3.0, 15.0, 0.3, 3.75]);
+    }
+
+    #[test]
+    fn bundled_template_already_carries_every_field() {
         let tmpl = assets::read("configs/omp/gateway-models.yml").expect("embedded template");
-        assert!(tmpl.contains("imageCountBudget: 90"));
-        assert_eq!(with_image_budget(&tmpl), None);
+        assert_eq!(with_claude_model_fields(&tmpl), None);
     }
 }
