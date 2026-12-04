@@ -134,6 +134,7 @@ fn apply(path: &Path) -> Result<()> {
     }
 
     let rendered = tmpl.replace(PLACEHOLDER, &key).replace(URL_PLACEHOLDER, &url);
+    let rendered = with_gateway_version_headers(&rendered, env!("CARGO_PKG_VERSION")).unwrap_or(rendered);
     // Preserve managed provider blocks (local GGUF via `add-local-model`, remote
     // custom models via `add-model`) across a gateway re-deploy — each sentinel
     // block is re-attached under `providers:`.
@@ -200,6 +201,21 @@ pub(crate) fn ensure_claude_model_fields(home: &Path) -> Result<bool> {
         "models.yml: gateway Claude models now carry their API price, a 5-minute promptCache and an image budget, \
          so omp keeps their prompt cache warm through pauses and long tool calls",
     );
+    Ok(true)
+}
+
+/// Make the gateway's providers in an already-deployed `models.yml` state this
+/// ckit release and the running omp build on every request. Returns whether
+/// the file changed.
+pub(crate) fn ensure_gateway_version_headers(home: &Path) -> Result<bool> {
+    let path = home.join(".omp/agent/models.yml");
+    let Ok(raw) = std::fs::read_to_string(&path) else { return Ok(false) };
+    let Some(patched) = with_gateway_version_headers(&raw, env!("CARGO_PKG_VERSION")) else { return Ok(false) };
+    std::fs::write(&path, patched)?;
+    ui::ok(&format!(
+        "models.yml: gateway requests carry {CKIT_VERSION_HEADER} {} and {OMP_VERSION_HEADER}",
+        env!("CARGO_PKG_VERSION")
+    ));
     Ok(true)
 }
 
@@ -275,21 +291,11 @@ fn zero_cost(line: &str) -> bool {
 /// nothing is missing.
 fn with_claude_model_fields(raw: &str) -> Option<String> {
     let lines: Vec<&str> = raw.split_inclusive('\n').collect();
-    let top = lines.iter().position(|l| l.trim_end() == "providers:")?;
-    let end = (top + 1..lines.len())
-        .find(|&i| significant(lines[i]) && indent(lines[i]) == 0)
-        .unwrap_or(lines.len());
-    let provider_indent = (top + 1..end).find(|&i| significant(lines[i])).map(|i| indent(lines[i]))?;
-    let mut starts: Vec<usize> =
-        (top + 1..end).filter(|&i| significant(lines[i]) && indent(lines[i]) == provider_indent).collect();
-    starts.push(end);
-
     // Per line: a replacement for it, and lines to insert after it.
     let mut replace: Vec<Option<String>> = vec![None; lines.len()];
     let mut after: Vec<Vec<String>> = vec![Vec::new(); lines.len()];
     let mut changed = false;
-    for w in starts.windows(2) {
-        let (from, to) = (w[0] + 1, w[1]);
+    for (from, to) in provider_blocks(&lines) {
         let Some(field_indent) = (from..to).find(|&i| significant(lines[i])).map(|i| indent(lines[i])) else {
             continue;
         };
@@ -343,10 +349,27 @@ fn with_claude_model_fields(raw: &str) -> Option<String> {
             i = next;
         }
     }
-    if !changed {
-        return None;
-    }
+    changed.then(|| rebuild(raw, &lines, &replace, &after))
+}
 
+/// Line ranges `(first field line, end)` of each provider under `providers:`.
+fn provider_blocks(lines: &[&str]) -> Vec<(usize, usize)> {
+    let Some(top) = lines.iter().position(|l| l.trim_end() == "providers:") else { return Vec::new() };
+    let end = (top + 1..lines.len())
+        .find(|&i| significant(lines[i]) && indent(lines[i]) == 0)
+        .unwrap_or(lines.len());
+    let Some(provider_indent) = (top + 1..end).find(|&i| significant(lines[i])).map(|i| indent(lines[i])) else {
+        return Vec::new();
+    };
+    let mut starts: Vec<usize> =
+        (top + 1..end).filter(|&i| significant(lines[i]) && indent(lines[i]) == provider_indent).collect();
+    starts.push(end);
+    starts.windows(2).map(|w| (w[0] + 1, w[1])).collect()
+}
+
+/// `raw` with `replace[i]` in place of line `i` and `after[i]` inserted behind
+/// it; line endings and a missing final newline are kept.
+fn rebuild(raw: &str, lines: &[&str], replace: &[Option<String>], after: &[Vec<String>]) -> String {
     let eol = if raw.contains("\r\n") { "\r\n" } else { "\n" };
     let mut out = String::with_capacity(raw.len() + 256);
     for (i, line) in lines.iter().enumerate() {
@@ -368,7 +391,75 @@ fn with_claude_model_fields(raw: &str) -> Option<String> {
             }
         }
     }
-    Some(out)
+    out
+}
+
+/// Request header naming the ckit release that wrote the gateway config.
+const CKIT_VERSION_HEADER: &str = "X-Ckit-Version";
+/// Request header naming the omp build that sends the request.
+const OMP_VERSION_HEADER: &str = "X-Omp-Version";
+
+/// A `baseUrl:` line that points at the ai-gateway (its host name or its
+/// `/llm/` routes; the same rule as the `gw-quota` extension). Only that
+/// gateway is known to keep these headers to itself.
+fn gateway_url(line: &str) -> bool {
+    line.trim().strip_prefix("baseUrl:").is_some_and(|url| url.contains("ai-gateway") || url.contains("/llm/"))
+}
+
+/// `raw` with every ai-gateway provider sending two request headers:
+/// `X-Ckit-Version`, always set to `ckit_version`, and `X-Omp-Version`, a
+/// `!omp --version` command value omp runs once per process. The gateway
+/// records both with each request, so a machine on an old release shows up in
+/// its logs.
+///
+/// Other headers, an `X-Omp-Version` the user set, an inline `headers: {…}`
+/// map and every other byte are kept. `None` when nothing has to change.
+fn with_gateway_version_headers(raw: &str, ckit_version: &str) -> Option<String> {
+    let lines: Vec<&str> = raw.split_inclusive('\n').collect();
+    let mut replace: Vec<Option<String>> = vec![None; lines.len()];
+    let mut after: Vec<Vec<String>> = vec![Vec::new(); lines.len()];
+    let mut changed = false;
+    let ckit = format!("{CKIT_VERSION_HEADER}: \"{ckit_version}\"");
+    let omp = format!("{OMP_VERSION_HEADER}: \"!omp --version\"");
+    for (from, to) in provider_blocks(&lines) {
+        let Some(field_indent) = (from..to).find(|&i| significant(lines[i])).map(|i| indent(lines[i])) else {
+            continue;
+        };
+        let own = |key: &str| (from..to).find(|&i| indent(lines[i]) == field_indent && lines[i].trim().starts_with(key));
+        let Some(base) = own("baseUrl:").filter(|&i| gateway_url(lines[i])) else { continue };
+        let Some(head) = own("headers:") else {
+            let pad = " ".repeat(field_indent);
+            after[base].extend([format!("{pad}headers:"), format!("{pad}  {ckit}"), format!("{pad}  {omp}")]);
+            changed = true;
+            continue;
+        };
+        if lines[head].trim() != "headers:" {
+            continue;
+        }
+        let end = (head + 1..to).find(|&j| significant(lines[j]) && indent(lines[j]) <= field_indent).unwrap_or(to);
+        let entry = |name: &str| {
+            (head + 1..end).find(|&j| lines[j].trim().strip_prefix(name).is_some_and(|rest| rest.starts_with(':')))
+        };
+        let pad = " ".repeat(
+            (head + 1..end).find(|&j| significant(lines[j])).map(|j| indent(lines[j])).unwrap_or(field_indent + 2),
+        );
+        match entry(CKIT_VERSION_HEADER) {
+            Some(j) if lines[j].trim() == ckit => {}
+            Some(j) => {
+                replace[j] = Some(format!("{}{ckit}", " ".repeat(indent(lines[j]))));
+                changed = true;
+            }
+            None => {
+                after[head].push(format!("{pad}{ckit}"));
+                changed = true;
+            }
+        }
+        if entry(OMP_VERSION_HEADER).is_none() {
+            after[head].push(format!("{pad}{omp}"));
+            changed = true;
+        }
+    }
+    changed.then(|| rebuild(raw, &lines, &replace, &after))
 }
 
 /// Rotate just the API key in an already-deployed config (every `apiKey:` line),
@@ -419,6 +510,7 @@ fn set_url(path: &Path, url: &str) -> Result<()> {
             .collect::<Vec<_>>()
             .join("\n")
             + "\n";
+        let new = with_gateway_version_headers(&new, env!("CARGO_PKG_VERSION")).unwrap_or(new);
         std::fs::write(path, new)?;
         ui::ok(&format!("gateway URL updated → {}", path.display()));
         Ok(())
@@ -600,5 +692,35 @@ modelRoles:
     fn bundled_template_already_carries_every_field() {
         let tmpl = assets::read("configs/omp/gateway-models.yml").expect("embedded template");
         assert_eq!(with_claude_model_fields(&tmpl), None);
+    }
+
+    #[test]
+    fn gateway_providers_get_both_version_headers_and_only_the_ckit_one_is_refreshed() {
+        let first = with_gateway_version_headers(DEPLOYED, "0.1.78").expect("no headers yet");
+        let block = "    headers:\n      X-Ckit-Version: \"0.1.78\"\n      X-Omp-Version: \"!omp --version\"\n";
+        let expected = DEPLOYED
+            .replacen("/llm/claude/v1\n", &format!("/llm/claude/v1\n{block}"), 1)
+            .replacen("/llm/codex/v1\n", &format!("/llm/codex/v1\n{block}"), 1);
+        assert_eq!(first, expected);
+        assert_eq!(with_gateway_version_headers(&first, "0.1.78"), None);
+
+        let mine = first.replacen("\"!omp --version\"", "\"omp/custom\"", 1);
+        assert_eq!(
+            with_gateway_version_headers(&mine, "0.1.79"),
+            Some(mine.replace("\"0.1.78\"", "\"0.1.79\""))
+        );
+    }
+
+    #[test]
+    fn version_headers_join_an_existing_map_and_skip_other_endpoints() {
+        let raw = "providers:\r\n  gw:\r\n    baseUrl: https://ai-gateway.example/v1\r\n    headers:\r\n        X-Team: dev\r\n    api: anthropic-messages\r\n  direct:\r\n    baseUrl: https://api.anthropic.com\r\n  inline:\r\n    baseUrl: https://h/llm/claude/v1\r\n    headers: {X-Team: dev}";
+        assert_eq!(
+            with_gateway_version_headers(raw, "1.2.3"),
+            Some(raw.replacen(
+                "    headers:\r\n",
+                "    headers:\r\n        X-Ckit-Version: \"1.2.3\"\r\n        X-Omp-Version: \"!omp --version\"\r\n",
+                1
+            ))
+        );
     }
 }
