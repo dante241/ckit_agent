@@ -71,6 +71,7 @@ pub(crate) fn harness_global(
     // 2. Anthropic token-optimizer defaults (never override a user setting).
     ui::step("token-optimizer defaults (Anthropic)");
     let _ = compaction::ensure_threshold_default(&env.home, 50);
+    let _ = compaction::ensure_idle_timeout_default(&env.home, 600);
 
     // 3. Optional: re-pull registered skills from their sources (network).
     if pull {

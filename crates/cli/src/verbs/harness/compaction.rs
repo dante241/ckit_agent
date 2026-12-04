@@ -81,6 +81,23 @@ pub(crate) fn ensure_threshold_default(home: &Path, pct: u64) -> Result<()> {
     Ok(())
 }
 
+const IDLE_TIMEOUT: &str = "idleTimeoutSeconds";
+
+/// Ensure `compaction.idleTimeoutSeconds` HAS a value — write `seconds` only
+/// when the key is absent (never override a user's explicit setting). omp's own
+/// 300 s compacts a large context at the first pause past the 5-minute prompt
+/// cache; with the cache kept warm, a longer wait keeps the whole conversation
+/// for a user who is back within it.
+pub(crate) fn ensure_idle_timeout_default(home: &Path, seconds: u64) -> Result<()> {
+    let cfg = home.join(".omp/agent/config.yml");
+    if current(&cfg, IDLE_TIMEOUT).is_some() {
+        return Ok(());
+    }
+    set_key(&cfg, IDLE_TIMEOUT, seconds)?;
+    ui::ok(&format!("compaction.idleTimeoutSeconds = {seconds} (default) → {}", cfg.display()));
+    Ok(())
+}
+
 /// Set `compaction.<key>` in config.yml. Updates the line in place if present
 /// (indentation preserved), inserts under an existing `compaction:` block, or
 /// appends a fresh block. omp normalizes config.yml, so a line-level edit is safe.
@@ -144,4 +161,29 @@ fn remove_key(cfg: &Path, key: &str) -> Result<()> {
     out.push('\n');
     std::fs::write(cfg, out)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ensure_idle_timeout_default;
+
+    #[test]
+    fn idle_timeout_default_fills_a_missing_key_and_keeps_a_set_one() {
+        let home = std::env::temp_dir().join(format!("ckit-idle-timeout-{}", std::process::id()));
+        let cfg = home.join(".omp/agent/config.yml");
+        std::fs::create_dir_all(cfg.parent().unwrap()).unwrap();
+
+        std::fs::write(&cfg, "compaction:\n  thresholdPercent: 50\n  idleEnabled: true\nmodelRoles:\n  default: a/b\n").unwrap();
+        ensure_idle_timeout_default(&home, 600).unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&cfg).unwrap(),
+            "compaction:\n  idleTimeoutSeconds: 600\n  thresholdPercent: 50\n  idleEnabled: true\nmodelRoles:\n  default: a/b\n"
+        );
+
+        std::fs::write(&cfg, "compaction:\n  idleEnabled: true\n  idleTimeoutSeconds: 260\n").unwrap();
+        ensure_idle_timeout_default(&home, 600).unwrap();
+        assert_eq!(std::fs::read_to_string(&cfg).unwrap(), "compaction:\n  idleEnabled: true\n  idleTimeoutSeconds: 260\n");
+
+        let _ = std::fs::remove_dir_all(home);
+    }
 }
