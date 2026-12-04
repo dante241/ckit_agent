@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.77] - 2026-12-04
+
+### Fixed
+- **omp keeps the gateway's Claude prompt cache warm.** omp refreshes a model's prompt cache shortly before it expires, but only when the model declares its cache lifetime and has a price (the refresh must save money). omp's own Anthropic models carry both. Claude models reached through the gateway carried neither: custom providers inherit no lifetime from omp's catalog, and the template priced them at 0. So every pause or tool call longer than 5 minutes wrote the whole conversation to the cache again; on the gateway, rewrites after pauses of 5 to 60 minutes cost about 8,300 USD of quota over 30 days. omp's refresh covers pauses up to 30 minutes. `8sync up` (through `harness global`) now gives every Claude model of an `anthropic-messages` provider in `~/.omp/agent/models.yml` `promptCache: {short: 300}` and, where the price is missing or all 0, the gateway's API price; the bundled template carries both. A price or lifetime you set is kept and no other line changes. Restart omp afterwards. Tested through the gateway: a 330-second tool call got one refresh that read the cached 31K tokens, and the next turn read the cache instead of rewriting it.
+
 ## [0.1.76] - 2026-12-03
 
 ### Changed
