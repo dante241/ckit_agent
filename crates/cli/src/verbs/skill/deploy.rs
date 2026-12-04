@@ -1119,6 +1119,7 @@ pub(crate) fn ensure_engine(home: &Path, root: Option<&Path>) -> Result<()> {
     // omp already lets the project copy win.
     deploy_omp_pair(home, None, "agents/ba.md", ".omp/agent/agents/ba.md", "", "ba agent")?;
     ensure_gw_quota(home)?;
+    ensure_gw_prewarm(home)?;
     ensure_board_extension(home)?;
     ensure_telegram_extension(home)
 }
@@ -1139,6 +1140,22 @@ pub(crate) fn ensure_gw_quota(home: &Path) -> Result<()> {
         ".omp/agent/extensions/gw-quota.ts",
         ".omp/extensions/gw-quota.ts",
         "gw-quota extension",
+    )
+}
+
+/// Deploy the `gw-prewarm` omp extension: gives every 9router ai-gateway
+/// `anthropic-messages` provider in `~/.omp/agent/models.yml` omp's
+/// `prompt-cache-prewarm` rule with the gateway host as its endpoint, so omp
+/// keeps the cache warm with a `max_tokens: 0` pre-warm instead of a replay that
+/// bills output. Global-only like `gw-quota`, idempotent.
+pub(crate) fn ensure_gw_prewarm(home: &Path) -> Result<()> {
+    deploy_omp_pair(
+        home,
+        None,
+        "extensions/gw-prewarm.ts",
+        ".omp/agent/extensions/gw-prewarm.ts",
+        ".omp/extensions/gw-prewarm.ts",
+        "gw-prewarm extension",
     )
 }
 
