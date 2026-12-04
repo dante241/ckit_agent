@@ -12,6 +12,14 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.79] - 2026-12-04
+
+### Fixed
+- **`8sync up` replaces the binary on Windows.** It wrote the downloaded release to `%USERPROFILE%\.local\bin\ckit`, a file Windows never runs: `install.ps1` installs `ckit.exe` in `%LOCALAPPDATA%\Programs\ckit` (or `CKIT_BIN_DIR`). `8sync --version` therefore stayed on the old release after every update, and since 0.1.76 each `8sync .` / `new` / `ai` downloaded the release again before the session started. The update now replaces the running `ckit.exe`: Windows will not overwrite a running program, so the old file is renamed aside (`ckit.old.<pid>.exe`) and deleted by a later update. A Windows machine on 0.1.78 or older carries the fault in its own updater and has to run the installer once more (`irm https://raw.githubusercontent.com/dante241/ckit_agent/main/install.ps1 | iex`); after that `8sync up` is enough. Linux and macOS are unchanged.
+
+### Changed
+- **A large conversation is compacted after 10 minutes of pause instead of 5.** `8sync up` (through `harness global`) sets `compaction.idleTimeoutSeconds: 600` in `~/.omp/agent/config.yml` when the key is absent; a value you set is kept. omp compacts a context over its idle threshold (200K tokens unless you changed it) once the session has been idle that long. At omp's own 300 s that happened at the first pause past the 5-minute prompt cache, and a user back a few minutes later found a summary in place of the conversation. With the cache kept warm (0.1.77) the longer wait costs one or two cache refreshes: about 1% more prompt cost and about 17% fewer idle compactions, estimated by replaying 8 days of gateway traffic. Restart omp afterwards.
+
 ## [0.1.78] - 2026-12-04
 
 ### Added
