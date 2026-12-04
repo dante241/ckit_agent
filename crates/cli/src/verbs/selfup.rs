@@ -5,7 +5,7 @@
 // API rate limit. Also exposes a rate-limited auto-check used from main().
 
 use anyhow::{anyhow, bail, Result};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Duration, SystemTime};
 
@@ -203,6 +203,78 @@ pub fn required_update() -> Option<String> {
     newer_release().map(|(tag, _)| tag)
 }
 
+/// The file a release replaces. Windows: the running executable, which
+/// `install.ps1` puts in `%LOCALAPPDATA%\Programs\ckit` (or `CKIT_BIN_DIR`).
+/// Elsewhere `~/.local/bin/ckit`, where `install.sh` puts it.
+fn install_path() -> Result<PathBuf> {
+    if cfg!(windows) {
+        return std::env::current_exe().map_err(|e| anyhow!("cannot locate the running ckit: {e}"));
+    }
+    let bin = dirs::home_dir().ok_or_else(|| anyhow!("no home dir"))?.join(".local/bin/ckit");
+    std::fs::create_dir_all(bin.parent().unwrap())?;
+    Ok(bin)
+}
+
+/// `<stem>.<role>.<pid>` next to `bin`, with the platform's executable suffix.
+fn sibling(bin: &Path, role: &str) -> PathBuf {
+    let stem = bin.file_stem().and_then(|s| s.to_str()).unwrap_or("ckit");
+    bin.with_file_name(format!("{stem}.{role}.{}{}", std::process::id(), std::env::consts::EXE_SUFFIX))
+}
+
+/// Put `new` at `dst`. Windows refuses to overwrite a running executable but
+/// lets it be renamed, so with `step_aside` the installed file first moves to an
+/// `old` sibling (and back when the swap fails). Siblings of earlier updates are
+/// deleted here; one whose process still runs stays until a later update.
+fn replace_binary(new: &Path, dst: &Path, step_aside: bool) -> Result<()> {
+    if !step_aside || !dst.exists() {
+        std::fs::rename(new, dst)?;
+        return Ok(());
+    }
+    let stem = dst.file_stem().and_then(|s| s.to_str()).unwrap_or("ckit");
+    let stale = format!("{stem}.old.");
+    for entry in dst.parent().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten() {
+        if entry.file_name().to_string_lossy().starts_with(&stale) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
+    let old = sibling(dst, "old");
+    std::fs::rename(dst, &old)?;
+    if let Err(e) = std::fs::rename(new, dst) {
+        let _ = std::fs::rename(&old, dst);
+        return Err(e.into());
+    }
+    Ok(())
+}
+
+/// Download `asset_url`, check it reports the version of `tag`, and put it in
+/// place of the installed binary. Returns that binary.
+fn install_asset(tag: &str, asset_url: &str) -> Result<PathBuf> {
+    let dst = install_path()?;
+    // Download to a sibling, then rename: the installed file is never half-written.
+    // Public repo → the browser_download_url needs no auth.
+    let tmp = sibling(&dst, "new");
+    let status = Command::new("curl")
+        .args(["-fsSL", "--max-time", "120", "-H", "User-Agent: ckit-selfup", "-o"])
+        .arg(&tmp)
+        .arg(asset_url)
+        .status()?;
+    if !status.success() {
+        let _ = std::fs::remove_file(&tmp);
+        bail!("download failed: {}", asset_url);
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
+    }
+    let placed =
+        verify_downloaded_binary(&tmp, strip_v(tag)).and_then(|()| replace_binary(&tmp, &dst, cfg!(windows)));
+    if placed.is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+    placed.map(|()| dst)
+}
+
 /// Force self-update: download the latest release asset and install it.
 /// Returns the installed binary path when a new binary was written, `None` when
 /// already up-to-date.
@@ -219,32 +291,7 @@ pub fn run_self_update(force: bool) -> Result<Option<PathBuf>> {
     }
 
     ui::info(&format!("local v{} → {} ({})", local, tag, asset_url));
-    let bin_dst = dirs::home_dir()
-        .ok_or_else(|| anyhow!("no home dir"))?
-        .join(".local/bin/ckit");
-    std::fs::create_dir_all(bin_dst.parent().unwrap())?;
-
-    // Atomic-ish replace: download to a sibling temp file then rename. Public
-    // repo → the browser_download_url needs no auth.
-    let tmp = bin_dst.with_extension(format!("new.{}", std::process::id()));
-    let status = Command::new("curl")
-        .args([
-            "-fsSL", "--max-time", "120",
-            "-H", "User-Agent: ckit-selfup",
-            "-o", tmp.to_str().unwrap(), &asset_url,
-        ])
-        .status()?;
-    if !status.success() {
-        let _ = std::fs::remove_file(&tmp);
-        bail!("download failed: {}", asset_url);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
-    }
-    verify_downloaded_binary(&tmp, remote)?;
-    std::fs::rename(&tmp, &bin_dst)?;
+    let bin_dst = install_asset(&tag, &asset_url)?;
 
     remember(last_seen_tag_file(), &tag);
     let _ = std::fs::remove_file(pinned_file());
@@ -290,30 +337,7 @@ pub fn install_tag(tag: &str) -> Result<Option<PathBuf>> {
     let want_name = wanted_asset_name(&tag)?;
     let asset_url = fetch_asset_url_for_tag(&tag)?
         .ok_or_else(|| anyhow!("release {} has no asset {}", tag, want_name))?;
-    let bin_dst = dirs::home_dir()
-        .ok_or_else(|| anyhow!("no home dir"))?
-        .join(".local/bin/ckit");
-    std::fs::create_dir_all(bin_dst.parent().unwrap())?;
-    let tmp = bin_dst.with_extension(format!("new.{}", std::process::id()));
-    ui::info(&format!("$ curl -fsSL --max-time 120 -o {} {}", tmp.display(), asset_url));
-    let status = Command::new("curl")
-        .args([
-            "-fsSL", "--max-time", "120",
-            "-H", "User-Agent: ckit-selfup",
-            "-o", tmp.to_str().unwrap(), &asset_url,
-        ])
-        .status()?;
-    if !status.success() {
-        let _ = std::fs::remove_file(&tmp);
-        bail!("download failed: {}", asset_url);
-    }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755))?;
-    }
-    verify_downloaded_binary(&tmp, strip_v(&tag))?;
-    std::fs::rename(&tmp, &bin_dst)?;
+    let bin_dst = install_asset(&tag, &asset_url)?;
     remember(last_seen_tag_file(), &tag);
     remember(pinned_file(), &tag);
     ui::ok(&format!("installed {} → {}", tag, bin_dst.display()));
@@ -322,7 +346,31 @@ pub fn install_tag(tag: &str) -> Result<Option<PathBuf>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{asset_suffix_for, is_newer, verify_downloaded_binary};
+    use super::{asset_suffix_for, is_newer, replace_binary, verify_downloaded_binary};
+
+    #[test]
+    fn a_running_binary_steps_aside_and_earlier_leftovers_are_removed() {
+        let dir = std::env::temp_dir().join(format!("ckit-swap-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let (dst, new, stale) = (dir.join("ckit.exe"), dir.join("download"), dir.join("ckit.old.1.exe"));
+        std::fs::write(&dst, "running").unwrap();
+        std::fs::write(&new, "release").unwrap();
+        std::fs::write(&stale, "earlier").unwrap();
+
+        replace_binary(&new, &dst, true).unwrap();
+
+        assert_eq!(std::fs::read_to_string(&dst).unwrap(), "release");
+        assert!(!new.exists() && !stale.exists());
+        let aside: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name().to_string_lossy().starts_with("ckit.old."))
+            .collect();
+        assert_eq!(aside.len(), 1);
+        assert_eq!(std::fs::read_to_string(aside[0].path()).unwrap(), "running");
+        let _ = std::fs::remove_dir_all(dir);
+    }
 
     #[test]
     fn maps_release_asset_suffix_by_platform() {
