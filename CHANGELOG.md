@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.80] - 2026-12-04
+
 ### Fixed
 - **The Windows installer upgrades an existing install.** Re-running `install.ps1` on a machine that already had `ckit.exe` stopped with `Move-Item : Cannot create a file when that file already exists` and left the old release in place. The installer now renames the installed `ckit.exe` aside (`ckit.old.<id>.exe`, deleted by the next upgrade) and puts the new one in its place, which also works while ckit is running. The installer is read from `main`, so the fix applies as soon as you re-run the one-liner; no new release is needed.
 - **omp keeps a gateway Claude model's cache warm without generating output.** omp refreshes a prompt cache entry shortly before it expires. Toward the ai-gateway it did so by re-sending the whole request with a one-token cap, and the model still wrote up to about 2,000 output tokens per refresh (measured on the gateway, 4 December). omp sends the cheaper `max_tokens: 0` pre-warm, which only reads the cache and bills no output, but only to a provider's own endpoint. A new omp extension, `~/.omp/agent/extensions/gw-prewarm.ts`, installed by `8sync up`, registers that pre-warm for every ai-gateway `anthropic-messages` provider in `~/.omp/agent/models.yml` (`cloudgo-cc`), naming the gateway host as the provider's endpoint; the gateway passes `max_tokens: 0` to Anthropic unchanged. A model with budget-style thinking (`claude-fable-5`) is refused the pre-warm by Anthropic, and omp falls back to the replay for it. Restart omp after `8sync up`.
