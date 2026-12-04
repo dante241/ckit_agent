@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.78] - 2026-12-04
+
+### Added
+- **Gateway requests state the 8sync and omp version of the machine.** `8sync up` (through `harness global`) adds two request headers to every ai-gateway provider in `~/.omp/agent/models.yml` (a `baseUrl` on the gateway host or its `/llm/` routes): `X-Ckit-Version`, rewritten to the installed release on each `8sync up`, and `X-Omp-Version`, which omp fills by running `omp --version` when it starts. The gateway stores both with each request and does not pass them on to Anthropic or OpenAI. Before, the gateway log held only the `claude-cli/x.y.z` string omp presents, so a machine on an old 8sync release could not be told from an updated one. Other headers you set are kept, and so is an `X-Omp-Version` of your own; a provider with an inline `headers: {…}` map or another endpoint is left alone. `harness gateway apply` and `harness gateway url` write the same headers. Restart omp afterwards.
+
 ## [0.1.77] - 2026-12-04
 
 ### Fixed
