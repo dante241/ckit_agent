@@ -96,7 +96,23 @@ if (-not (Test-Path -LiteralPath $tmp) -or (Get-Item -LiteralPath $tmp).Length -
     throw "ckit: downloaded an empty file from $($assetObj.browser_download_url)"
 }
 
-Move-Item -LiteralPath $tmp -Destination $BinPath -Force
+# Windows refuses to overwrite a running ckit.exe but lets it be renamed, so an
+# installed binary steps aside first. Leftovers of earlier upgrades are deleted
+# here; one whose process still runs stays until a later upgrade.
+Get-ChildItem -LiteralPath $BinDir -Filter 'ckit.old.*' -ErrorAction SilentlyContinue |
+    Remove-Item -Force -ErrorAction SilentlyContinue
+$old = $null
+if (Test-Path -LiteralPath $BinPath) {
+    $old = Join-Path $BinDir ("ckit.old." + [System.Guid]::NewGuid().ToString('N') + ".exe")
+    [System.IO.File]::Move($BinPath, $old)
+}
+try {
+    [System.IO.File]::Move($tmp, $BinPath)
+} catch {
+    if ($old -and -not (Test-Path -LiteralPath $BinPath)) { [System.IO.File]::Move($old, $BinPath) }
+    Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    throw "ckit: could not install to ${BinPath}: $($_.Exception.Message)"
+}
 
 Write-Host "Installed -> $BinPath"
 try { & $BinPath --version } catch {}

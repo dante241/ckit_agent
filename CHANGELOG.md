@@ -12,6 +12,9 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Fixed
+- **The Windows installer upgrades an existing install.** Re-running `install.ps1` on a machine that already had `ckit.exe` stopped with `Move-Item : Cannot create a file when that file already exists` and left the old release in place. The installer now renames the installed `ckit.exe` aside (`ckit.old.<id>.exe`, deleted by the next upgrade) and puts the new one in its place, which also works while ckit is running. The installer is read from `main`, so the fix applies as soon as you re-run the one-liner; no new release is needed.
+
 ## [0.1.79] - 2026-12-04
 
 ### Fixed
