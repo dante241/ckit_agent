@@ -134,7 +134,7 @@ pub fn run(a: Args) -> Result<()> {
         // Local config first (always lands), then external tools, then MCPs + skills.
         ui::info(&format!("would patch PATH in zsh/bash + ~/.config/fish/conf.d/{}", crate::brand::ns_file("path.fish")));
         ui::info("would write: configs (helix/kitty/ckit)");
-        ui::info("would seed ~/.omp/agent/models.yml (team 9router catalog, placeholder key) + config.yml (memory+compaction+mcp+modelRoles) if absent");
+        ui::info("would deploy the cloudgo-gateway omp extension when $CKIT_GATEWAY_URL is set + seed config.yml (memory+compaction+mcp+modelRoles) if absent");
         ui::info("would install: github-cli");
         ui::info(&format!("would install omp ({omp_via}) if missing"));
         ui::info("would install paru (AUR helper) if missing");
@@ -146,11 +146,10 @@ pub fn run(a: Args) -> Result<()> {
         // so they always land even if a later tool install (gh/omp/codegraph) fails.
         try_step("path-bootstrap", yolo, &mut failures, || { ensure_path_in_shells(); Ok(()) })?;
         try_step("configs",    yolo, &mut failures, || install_configs(&env))?;
-        try_step("omp-models", yolo, &mut failures, || {
-            let p = env.home.join(".omp/agent/models.yml");
-            match crate::verbs::harness::gateway::seed_default(&p)? {
-                true  => ui::ok(&format!("seeded team model catalog → {} (set key: 8sync harness gateway key <KEY>)", p.display())),
-                false => ui::skip(&p.display().to_string(), "models.yml present — left as-is"),
+        try_step("omp-gateway", yolo, &mut failures, || {
+            crate::verbs::harness::gateway::ensure_gateway(&env.home)?;
+            if !crate::verbs::harness::gateway::configured(&env.home) {
+                ui::info("team ai-gateway: ckit harness gateway url <URL>, then in omp /login → CloudGO Gateway");
             }
             Ok(())
         })?;

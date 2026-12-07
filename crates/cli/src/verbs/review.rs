@@ -743,9 +743,10 @@ fn on_added_line(added: &HashMap<String, Added>, f: &Finding) -> bool {
 
 // ── omp ─────────────────────────────────────────────────────────────
 
-/// Profile `ckit-review`: same models as the user's omp (models.yml + model
-/// roles), but no MCP servers, no xd:// devices, no memory, no auto-learn. With
-/// `--tools read,grep,glob` the model can read the repo and nothing else.
+/// Profile `ckit-review`: same models as the user's omp (models.yml, model
+/// roles, the ai-gateway vendor and its login), but no MCP servers, no xd://
+/// devices, no memory, no auto-learn. With `--tools read,grep,glob` the model
+/// can read the repo and nothing else.
 /// (`--no-tools` alone still exposes every MCP tool and `learn`/`manage_skill`.)
 fn prepare_profile() -> Result<()> {
     let home = dirs::home_dir().ok_or_else(|| anyhow!("no home dir"))?;
@@ -769,6 +770,27 @@ fn prepare_profile() -> Result<()> {
         .unwrap_or_else(|| json!({}));
     let cfg = format!("# managed by `ckit review` — rewritten every run\ntools:\n  xdev: false\nautolearn:\n  enabled: false\nmemory:\n  backend: off\nmcp:\n  enableProjectConfig: false\nmodelRoles: {roles}\n");
     write_atomic(&dir.join("config.yml"), cfg.as_bytes())?;
+    copy_gateway_login()
+}
+
+/// The profile has its own credential store: give it the user's ai-gateway
+/// login (`omp auth export` → `omp --profile … auth import`), nothing else.
+fn copy_gateway_login() -> Result<()> {
+    let out = Command::new("omp").args(["auth", "export"]).output()?;
+    let Ok(mut doc) = serde_json::from_slice::<Value>(&out.stdout) else { return Ok(()) };
+    let Some(creds) = doc["credentials"].as_array_mut() else { return Ok(()) };
+    creds.retain(|c| c["provider"].as_str().is_some_and(|p| p.starts_with("cloudgo-")));
+    if creds.is_empty() {
+        return Ok(());
+    }
+    let mut child = Command::new("omp")
+        .args(["--profile", PROFILE, "auth", "import", "-"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()?;
+    child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?.write_all(doc.to_string().as_bytes())?;
+    child.wait()?;
     Ok(())
 }
 
@@ -815,6 +837,10 @@ fn run_omp(ws: &Workspace, pr: &Pr, model: Option<&str>) -> Result<Review> {
         .stdout(Stdio::from(std::fs::File::create(&log)?))
         // A file, not a pipe: a chatty omp would fill a pipe nobody reads until exit and hang.
         .stderr(Stdio::from(std::fs::File::create(ws.tmp.join("omp.err"))?));
+    // The ai-gateway vendor is an extension; --no-extensions still loads one named with -e.
+    if let Some(ext) = dirs::home_dir().map(|h| h.join(".omp/agent/extensions/cloudgo-gateway.ts")).filter(|p| p.exists()) {
+        cmd.arg("-e").arg(ext);
+    }
     if let Some(m) = model {
         cmd.args(["--model", m]);
     }

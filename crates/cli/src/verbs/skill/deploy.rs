@@ -586,11 +586,11 @@ pub(crate) fn ensure_omp_memory_config(home: &Path) -> Result<()> {
 }
 
 /// Seed the team-default model-role routing into `~/.omp/agent/config.yml` so a
-/// fresh machine's omp knows which provider/model to use per role (default/plan/
-/// advisor/tiny/commit). Roles point ONLY at the 9router providers that
-/// `gateway::seed_default` seeds into `models.yml`, so there are no dangling
-/// references. Key-presence idempotent: if the file already has a `modelRoles:`
-/// block (user-configured), it is left untouched.
+/// fresh machine's omp knows which model to use per role (default/plan/smol/
+/// tiny/commit). Roles point at the ai-gateway providers the cloudgo-gateway
+/// extension registers; they resolve once the user has logged in. Key-presence
+/// idempotent: if the file already has a `modelRoles:` block (user-configured),
+/// it is left untouched.
 pub(crate) fn ensure_omp_model_roles(home: &Path) -> Result<()> {
     let cfg = home.join(".omp/agent/config.yml");
     if let Some(p) = cfg.parent() { std::fs::create_dir_all(p)?; }
@@ -602,14 +602,14 @@ pub(crate) fn ensure_omp_model_roles(home: &Path) -> Result<()> {
     if !s.is_empty() && !s.ends_with('\n') { s.push('\n'); }
     s.push_str(
         "modelRoles:\n  \
-         default: 9router-cc/cc/claude-opus-4-8:medium\n  \
-         plan: 9router-cc/cc/claude-opus-4-8:high\n  \
-         advisor: 9router-cx/cx/gpt-5.4-mini:high\n  \
-         tiny: 9router-cx/cx/gpt-5.4-mini:medium\n  \
-         commit: 9router-cx/cx/gpt-5.4-mini:medium\n",
+         default: cloudgo-cc/claude-opus-5-5:medium\n  \
+         plan: cloudgo-cc/claude-opus-5-5:high\n  \
+         smol: cloudgo-cc/claude-sonnet-5-5:medium\n  \
+         tiny: cloudgo-cc/claude-haiku-5-5:low\n  \
+         commit: cloudgo-cc/claude-sonnet-5-5:medium\n",
     );
     std::fs::write(&cfg, s)?;
-    ui::ok("modelRoles seeded (9router: opus for default/plan, gpt-5.4-mini for advisor/tiny/commit)");
+    ui::ok("modelRoles seeded (ai-gateway: opus for default/plan, sonnet for smol/commit, haiku for tiny)");
     Ok(())
 }
 
@@ -1119,16 +1119,15 @@ pub(crate) fn ensure_engine(home: &Path, root: Option<&Path>) -> Result<()> {
     // omp already lets the project copy win.
     deploy_omp_pair(home, None, "agents/ba.md", ".omp/agent/agents/ba.md", "", "ba agent")?;
     ensure_gw_quota(home)?;
-    ensure_gw_prewarm(home)?;
     ensure_board_extension(home)?;
     ensure_telegram_extension(home)
 }
 
 /// Deploy the `gw-quota` omp extension — a belowEditor widget showing the
-/// active provider's usage quota: 9router ai-gateway per-key bucket + daily
+/// active provider's usage quota: ai-gateway per-key bucket + daily
 /// percentages, or the Claude subscription windows (via `omp usage --json`) for
-/// `anthropic` OAuth. GLOBAL-ONLY: it reads `~/.omp/agent/models.yml`
-/// (not project-scoped), so it lands only in `~/.omp/agent/extensions/gw-quota.ts`
+/// `anthropic` OAuth. GLOBAL-ONLY: it lands only in
+/// `~/.omp/agent/extensions/gw-quota.ts`
 /// — never brand-namespaced (it is a standalone tool, not the ckit engine) and
 /// never mirrored into a project. Piggybacks on `ensure_engine` so it deploys at
 /// every harness path (init · global · up · auto). Idempotent (byte-identical skip).
@@ -1140,22 +1139,6 @@ pub(crate) fn ensure_gw_quota(home: &Path) -> Result<()> {
         ".omp/agent/extensions/gw-quota.ts",
         ".omp/extensions/gw-quota.ts",
         "gw-quota extension",
-    )
-}
-
-/// Deploy the `gw-prewarm` omp extension: gives every 9router ai-gateway
-/// `anthropic-messages` provider in `~/.omp/agent/models.yml` omp's
-/// `prompt-cache-prewarm` rule with the gateway host as its endpoint, so omp
-/// keeps the cache warm with a `max_tokens: 0` pre-warm instead of a replay that
-/// bills output. Global-only like `gw-quota`, idempotent.
-pub(crate) fn ensure_gw_prewarm(home: &Path) -> Result<()> {
-    deploy_omp_pair(
-        home,
-        None,
-        "extensions/gw-prewarm.ts",
-        ".omp/agent/extensions/gw-prewarm.ts",
-        ".omp/extensions/gw-prewarm.ts",
-        "gw-prewarm extension",
     )
 }
 

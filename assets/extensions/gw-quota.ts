@@ -3,10 +3,10 @@
 //
 // Two sources, picked from ctx.model.provider:
 //
-// 1. 9router ai-gateway providers (cloudgo-cc / cloudgo-cx): look up the
-//    provider's { baseUrl, apiKey } in ~/.omp/agent/models.yml and poll
-//    `${baseUrl}/quota`. Auth sends BOTH x-api-key (Anthropic path) and
-//    Authorization: Bearer (Codex path). The endpoint returns used
+// 1. ai-gateway providers (cloudgo-cc / cloudgo-cx, registered by the
+//    cloudgo-gateway extension): poll `${baseUrl}/quota` of the active model
+//    with the key omp sends to it. Auth sends BOTH x-api-key (Anthropic path)
+//    and Authorization: Bearer (Codex path). The endpoint returns used
 //    percentages for the refilling per-key bucket (`used_percent` over
 //    `window_seconds`) and the calendar day (`daily_used_percent`) — the
 //    bucket refills continuously, so no reset clock is shown:
@@ -24,9 +24,6 @@
 // other providers are hidden. All failures are swallowed (session never
 // affected). `/gwquota` forces a refresh and reports detail via a notification.
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@oh-my-pi/pi-coding-agent";
 
 const LINE = "ckit-footline"; // widget shared with ckit-telegram.ts
@@ -67,47 +64,10 @@ export interface UsageJson {
   reports?: Array<{ provider?: string; metadata?: { email?: string }; limits?: UsageLimit[] }>;
 }
 
-// Indent-aware scan of the `providers:` block in ~/.omp/agent/models.yml,
-// capturing each provider's baseUrl + apiKey. Intentionally tiny (no YAML dep).
-function loadProviders(): Record<string, ProviderConf> {
-  const out: Record<string, ProviderConf> = {};
-  let text: string;
-  try {
-    text = readFileSync(join(homedir(), ".omp/agent/models.yml"), "utf8");
-  } catch {
-    return out;
-  }
-  let inProviders = false;
-  let cur: string | undefined;
-  for (const line of text.split(/\r?\n/)) {
-    if (/^providers:\s*$/.test(line)) {
-      inProviders = true;
-      continue;
-    }
-    if (!inProviders) continue;
-    if (/^\S/.test(line)) break; // dedent to a new top-level key ends providers:
-    const header = line.match(/^ {2}([A-Za-z0-9_.-]+):\s*$/);
-    if (header) {
-      cur = header[1];
-      out[cur] = { baseUrl: "", apiKey: "" };
-      continue;
-    }
-    if (!cur) continue;
-    const base = line.match(/^ {4}baseUrl:\s*(\S+)\s*$/);
-    if (base) {
-      out[cur].baseUrl = base[1];
-      continue;
-    }
-    const key = line.match(/^ {4}apiKey:\s*(\S+)\s*$/);
-    if (key) out[cur].apiKey = key[1];
-  }
-  return out;
-}
-
-// Type guard: only our ai-gateway providers expose a /quota endpoint; a bare
-// `/llm/` path or the gateway host both qualify.
-function isGatewayProvider(p: ProviderConf | undefined): p is ProviderConf {
-  return !!p && !!p.baseUrl && !!p.apiKey && /ai-gateway|\/llm\//.test(p.baseUrl);
+// Only our ai-gateway exposes a /quota endpoint; a bare `/llm/` path or the
+// gateway host both qualify.
+function isGatewayUrl(baseUrl: string | undefined): baseUrl is string {
+  return !!baseUrl && /ai-gateway|\/llm\//.test(baseUrl);
 }
 
 // "4h" / "30m" / "1d" from the window length; "" when unknown.
@@ -213,12 +173,19 @@ interface Source {
   fetch(): Promise<Budget[] | undefined>; // undefined = fetch failed → keep last shown
 }
 
-function sourceFor(provider: string | undefined, providers: Record<string, ProviderConf>): Source | undefined {
-  const prov = providers[provider ?? ""];
-  if (isGatewayProvider(prov)) {
-    return { title: "Quota", fetch: async () => budgets(await fetchQuota(prov)) };
+function sourceFor(ctx: ExtensionContext): Source | undefined {
+  const model = ctx.model;
+  if (model && isGatewayUrl(model.baseUrl)) {
+    const baseUrl = model.baseUrl;
+    return {
+      title: "Quota",
+      fetch: async () => {
+        const apiKey = await ctx.modelRegistry.getApiKey(model);
+        return apiKey ? budgets(await fetchQuota({ baseUrl, apiKey })) : undefined;
+      },
+    };
   }
-  if (provider === "anthropic") {
+  if (model?.provider === "anthropic") {
     return {
       title: "Claude",
       fetch: async () => {
@@ -292,7 +259,6 @@ function render(ctx: ExtensionContext, title: string, bs: Budget[]): void {
 export default function gwQuotaExtension(pi: ExtensionAPI): void {
   pi.setLabel("gw-quota");
 
-  let providers = loadProviders();
   let timer: NodeJS.Timeout | undefined;
   let generation = 0;
   let lastFetch = 0; // ms epoch of the last actual poll (throttle gate)
@@ -304,7 +270,7 @@ export default function gwQuotaExtension(pi: ExtensionAPI): void {
     const now = Date.now();
     if (now - lastFetch < REFRESH_MS) return;
     lastFetch = now;
-    const src = sourceFor(ctx.model?.provider, providers);
+    const src = sourceFor(ctx);
     if (!src) {
       render(ctx, "", []);
       return;
@@ -322,7 +288,6 @@ export default function gwQuotaExtension(pi: ExtensionAPI): void {
     generation++;
     const myGen = generation;
     clearInterval(timer);
-    providers = loadProviders();
     lastFetch = 0; // force an immediate poll for the new session
     await tick(ctx, myGen);
     timer = setInterval(() => {
@@ -357,9 +322,8 @@ export default function gwQuotaExtension(pi: ExtensionAPI): void {
   pi.registerCommand("gwquota", {
     description: "Refresh + show usage quota (ai-gateway or Claude subscription) for the active provider",
     handler: async (_args, ctx) => {
-      providers = loadProviders();
       const provId = ctx.model?.provider;
-      const src = sourceFor(provId, providers);
+      const src = sourceFor(ctx);
       if (!src) {
         ctx.ui.notify(`gw-quota: no quota source for active model (${provId ?? "?"})`, "warning");
         return;

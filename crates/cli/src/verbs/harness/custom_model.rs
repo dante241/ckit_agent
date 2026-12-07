@@ -342,26 +342,6 @@ pub(crate) fn strip_block(s: &str) -> String {
     out
 }
 
-/// Extract the managed block (BEGIN..=END inclusive) so `gateway apply` can
-/// re-attach it after rewriting models.yml from the template.
-pub(crate) fn extract_block(s: &str) -> Option<String> {
-    let mut out = String::new();
-    let mut in_block = false;
-    for line in s.lines() {
-        if line.trim_end() == BLOCK_BEGIN {
-            in_block = true;
-        }
-        if in_block {
-            out.push_str(line);
-            out.push('\n');
-        }
-        if line.trim_end() == BLOCK_END {
-            return Some(out);
-        }
-    }
-    None
-}
-
 /// Render the managed block for the registry (empty string if no models). Models
 /// sharing a provider are grouped under one provider key (YAML forbids dup keys);
 /// the provider-level baseUrl/apiKey/api come from that group's first entry.

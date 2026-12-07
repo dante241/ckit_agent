@@ -37,8 +37,7 @@ pub(crate) fn global_pass(env: &env_detect::Env) -> Result<()> {
     let _ = deploy::ensure_mcp_spec(&env.home);
     let _ = deploy::ensure_serena_mcp(env);
     let _ = deploy::deregister_retired_mcps(&env.home);
-    let _ = super::gateway::ensure_claude_model_fields(&env.home);
-    let _ = super::gateway::ensure_gateway_version_headers(&env.home);
+    let _ = super::gateway::ensure_gateway(&env.home);
     let _ = deploy::ensure_omp_capabilities_snapshot(&env.home);
     deploy::ensure_feynman_cli();
     let _ = install_external_skill_packs(env); // best-effort; skips packs already present

@@ -52,7 +52,7 @@ mod toolstats;
       8sync harness eval [--baseline] [--runs N]  run the quality task-suite through omp N times per task (pass rate + flaky tasks; --baseline saves the reference)
       8sync harness compaction [pct|300k]  view/set omp auto-compaction threshold (% of window, or tokens — tokens win)
       8sync harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)
-      8sync harness gateway [apply|key <KEY>|verify|status]  deploy/verify the omp model-gateway (9router + thinking fix)
+      8sync harness gateway [status|url <URL>|key <KEY>|verify]  the team ai-gateway as an omp vendor (cloudgo-gateway extension)
       8sync harness add-local-model <path.gguf|org/repo|url> [name]  serve a local GGUF via mistral.rs + register with omp
       8sync harness add-local-model list|rm <name>  list / remove registered local models
       8sync harness add-model <provider/model> --url <baseUrl> [--key|--api|--ctx|--max|--vision|--think]  register a REMOTE model omp's catalog lacks
@@ -235,7 +235,7 @@ fn print_help() {
     println!("{}", crate::brand::render("  8sync harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)"));
     println!("{}", crate::brand::render("  8sync harness model [combo|k v]  view/set model routing; combo `model=claude+glm` sets ALL omp roles (opus=think, glm=work)"));
     println!("{}", crate::brand::render("  8sync harness model save|use <name>  snapshot / restore omp's whole modelRoles set (switch presets in one command)"));
-    println!("{}", crate::brand::render("  8sync harness gateway [apply|key|verify]  deploy/verify omp model-gateway (9router + sonnet-5 thinking fix)"));
+    println!("{}", crate::brand::render("  8sync harness gateway [url|key|verify]  the team ai-gateway as an omp vendor (/login → CloudGO Gateway)"));
     println!("{}", crate::brand::render("  8sync harness add-local-model <path> [name]  serve a local GGUF via mistral.rs (Rust) + register as omp `local/<name>`"));
     println!("{}", crate::brand::render("  8sync harness add-model <provider/model> --url <baseUrl>  register a REMOTE model omp's catalog lacks (custom provider)"));
     println!("{}", crate::brand::render("  8sync harness browser [fix|status|off]  point omp's browser at system Chromium (ungoogled) — fixes browser control not reaching the internet"));
@@ -288,6 +288,6 @@ fn print_help() {
     println!("  1) git clone <repo> && cd <repo>     # agents/*.md (+ .omp/skills/ if any were explicitly added) arrive with the clone");
     println!("{}", crate::brand::render("  2) 8sync up                          # install/refresh the 8sync binary + omp"));
     println!("{}", crate::brand::render("  3) 8sync harness init                # rebuild .codegraph + global skills, re-inject rules"));
-    println!("{}", crate::brand::render("  3b) 8sync harness gateway apply     # deploy omp gateway config (set $NINE_ROUTER_KEY first)"));
+    println!("{}", crate::brand::render("  3b) 8sync harness gateway url <URL>  # team ai-gateway in omp, then /login → CloudGO Gateway"));
     println!("  4) prior memory (KNOWLEDGE/DECISIONS/STATE) is already present — the agent resumes context.");
 }
