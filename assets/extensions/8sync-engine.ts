@@ -474,8 +474,11 @@ export default function (pi: ExtensionAPI) {
    * session. It answers with one JSON line; anything else is an error, never a pass.
    */
   function askReviewer(prompt: string, verdicts: string[], signal?: AbortSignal): Promise<{ verdict: string; reasons: string[] } | { error: string }> {
-    const model = process.env.CKIT_ENGINE_REVIEW_MODEL;
-    const args = ["-p", "--no-session", "--no-tools", "--thinking", "low", ...(model ? ["--model", model] : []), prompt];
+    // omp does not resolve `provider/id:level` for an extension-registered provider
+    // (the ai-gateway vendor): the level goes to --thinking instead.
+    const m = /^([^@][^:]*\/[^:]+):(off|minimal|low|medium|high|xhigh|max|auto)$/.exec(process.env.CKIT_ENGINE_REVIEW_MODEL ?? "");
+    const model = m ? m[1] : process.env.CKIT_ENGINE_REVIEW_MODEL;
+    const args = ["-p", "--no-session", "--no-tools", "--thinking", m ? m[2] : "low", ...(model ? ["--model", model] : []), prompt];
     return new Promise((resolve) => {
       let out = "";
       let settled = false;

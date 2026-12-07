@@ -68,18 +68,31 @@ pub(crate) fn harness_gateway(env: &env_detect::Env, args: &[String]) -> Result<
 /// drop those providers. Without a URL nothing changes.
 pub(crate) fn ensure_gateway(home: &Path) -> Result<()> {
     let models = home.join(".omp/agent/models.yml");
-    let raw = std::fs::read_to_string(&models).unwrap_or_default();
-    if models.exists() && !super::local_model::has_providers(&raw) {
+    // `None`: a file we could not read (non-UTF-8, root-owned) is never rewritten or deleted.
+    let raw = match std::fs::read_to_string(&models) {
+        Ok(s) => Some(s),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Some(String::new()),
+        Err(e) => {
+            ui::warn(&format!("{} not readable ({e}); left as-is", models.display()));
+            None
+        }
+    };
+    if let Some(raw) = raw.as_deref().filter(|r| models.exists() && !super::local_model::has_providers(r)) {
         // An earlier migration left it empty; omp will not start on that.
-        super::local_model::write_models_yml(&models, &raw)?;
+        super::local_model::write_models_yml(&models, raw)?;
     }
-    let legacy = split_legacy(&raw);
+    let raw = raw.unwrap_or_default();
+    let legacy = if raw.is_empty() { None } else { split_legacy(&raw) };
     let url = env_url()
         .or_else(|| deployed_url(home))
         .or_else(|| legacy.as_ref().and_then(|l| l.url.clone()));
     let Some(url) = url else { return Ok(()) };
     deploy_extension(home, &url)?;
     let Some(legacy) = legacy else { return Ok(()) };
+    if legacy.keys_differ {
+        ui::warn("cloudgo-cc and cloudgo-cx in models.yml use different keys; not moved — log in with `/login` → CloudGO Gateway, then remove both blocks");
+        return Ok(());
+    }
     let Some(key) = legacy.key.as_deref().filter(|k| literal_key(k)) else {
         ui::warn("models.yml still defines the gateway providers; log in with `/login` → CloudGO Gateway, then remove them");
         return Ok(());
@@ -103,12 +116,40 @@ pub(crate) fn configured(home: &Path) -> bool {
     deployed_url(home).is_some()
 }
 
+/// `$CKIT_GATEWAY_URL`, normalised like `gateway url`; an invalid one is ignored.
 fn env_url() -> Option<String> {
-    std::env::var(ENV_URL).ok().map(|u| u.trim().to_string()).filter(|u| !u.is_empty())
+    let u = std::env::var(ENV_URL).ok()?;
+    match normalize_url(u.trim()) {
+        Ok(u) => Some(u),
+        Err(e) => {
+            ui::warn(&format!("${ENV_URL} ignored: {e:#}"));
+            None
+        }
+    }
+}
+
+/// The gateway root: `http(s)://…`, no trailing `/`, no Claude route.
+fn normalize_url(url: &str) -> Result<String> {
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        bail!("gateway URL must start with https:// or http:// (got {url})");
+    }
+    let url = url.trim_end_matches('/');
+    Ok(url.strip_suffix(CLAUDE_PATH).unwrap_or(url).to_string())
 }
 
 fn ext_path(home: &Path) -> PathBuf {
     home.join(EXT_REL)
+}
+
+/// `-e <cloudgo-gateway.ts>` for an omp run started with `--no-extensions`:
+/// without it the gateway providers (`cloudgo-cc` / `cloudgo-cx`) do not exist
+/// in that run, so neither does its model.
+pub(crate) fn extension_args() -> Vec<std::ffi::OsString> {
+    dirs::home_dir()
+        .map(|h| ext_path(&h))
+        .filter(|p| p.exists())
+        .map(|p| vec!["-e".into(), p.into_os_string()])
+        .unwrap_or_default()
 }
 
 /// The gateway URL written into the deployed extension.
@@ -141,12 +182,7 @@ fn deploy_extension(home: &Path, url: &str) -> Result<()> {
 }
 
 fn set_url(home: &Path, url: &str) -> Result<()> {
-    if !(url.starts_with("https://") || url.starts_with("http://")) {
-        bail!("gateway URL must start with https:// or http:// (got {url})");
-    }
-    let url = url.trim_end_matches('/');
-    let url = url.strip_suffix(CLAUDE_PATH).unwrap_or(url);
-    deploy_extension(home, url)?;
+    deploy_extension(home, &normalize_url(url)?)?;
     ui::info("restart omp, then log in: /login → CloudGO Gateway   (or: ckit harness gateway key <KEY>)");
     Ok(())
 }
@@ -217,16 +253,17 @@ fn verify(home: &Path) -> Result<()> {
         bail!("no gateway URL — run `ckit harness gateway url <URL>` first");
     }
     let counts = model_counts()?;
-    if counts[0] == 0 {
-        bail!("omp lists no cloudgo-cc model — log in (/login → CloudGO Gateway) or check the key");
+    if counts == [0, 0] {
+        bail!("omp lists no gateway model — log in (/login → CloudGO Gateway) or check the key");
     }
     ui::ok(&format!("gateway OK — cloudgo-cc {} model(s), cloudgo-cx {} model(s)", counts[0], counts[1]));
     Ok(())
 }
 
-/// A key written literally, not an omp env-var name or `!command`.
+/// A key written literally, not an omp env-var name (any case), `$VAR` or `!command`.
+/// Gateway keys contain `-`, env-var names never do.
 fn literal_key(k: &str) -> bool {
-    !k.is_empty() && !k.starts_with('!') && !k.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_')
+    !k.is_empty() && !k.starts_with(['!', '$']) && !k.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 fn indent(line: &str) -> usize {
@@ -245,6 +282,8 @@ struct Legacy {
     /// Gateway root taken from the `cloudgo-cc` base URL.
     url: Option<String>,
     key: Option<String>,
+    /// The two providers carry different keys: one login cannot replace both.
+    keys_differ: bool,
     /// The file without those providers (and without an emptied `providers:`).
     rest: String,
 }
@@ -256,7 +295,7 @@ fn split_legacy(raw: &str) -> Option<Legacy> {
     let child = (start + 1..end).find(|&i| significant(lines[i])).map(|i| indent(lines[i]))?;
     let headers: Vec<usize> = (start + 1..end).filter(|&i| significant(lines[i]) && indent(lines[i]) == child).collect();
     let mut drop = vec![false; lines.len()];
-    let (mut url, mut key) = (None, None);
+    let (mut url, mut key, mut keys_differ) = (None, None::<String>, false);
     for (n, &h) in headers.iter().enumerate() {
         let name = lines[h].trim().trim_end_matches(':');
         if !PROVIDERS.contains(&name) {
@@ -265,12 +304,15 @@ fn split_legacy(raw: &str) -> Option<Legacy> {
         for i in h..headers.get(n + 1).copied().unwrap_or(end) {
             drop[i] = true;
             let t = lines[i].trim();
-            let value = |k: &str| t.strip_prefix(k).map(|v| v.trim().trim_matches('"').to_string());
+            let value = |k: &str| t.strip_prefix(k).map(scalar);
             if let Some(v) = value("baseUrl:").filter(|_| name == PROVIDERS[0]) {
                 url = v.trim_end_matches('/').strip_suffix(CLAUDE_PATH).map(str::to_string);
             }
             if let Some(v) = value("apiKey:") {
-                key.get_or_insert(v);
+                match &key {
+                    None => key = Some(v),
+                    Some(k) => keys_differ |= *k != v,
+                }
             }
         }
     }
@@ -281,7 +323,14 @@ fn split_legacy(raw: &str) -> Option<Legacy> {
         drop[start..end].fill(true);
     }
     let rest = lines.iter().zip(&drop).filter(|(_, d)| !**d).map(|(l, _)| *l).collect();
-    Some(Legacy { url, key, rest })
+    Some(Legacy { url, key, keys_differ, rest })
+}
+
+/// A plain YAML scalar value: an ` #` comment dropped, then one pair of quotes.
+fn scalar(v: &str) -> String {
+    let v = v.split(" #").next().unwrap_or(v).trim();
+    let unquoted = ['"', '\''].iter().find_map(|q| v.strip_prefix(*q).and_then(|s| s.strip_suffix(*q)));
+    unquoted.unwrap_or(v).to_string()
 }
 
 #[cfg(test)]
@@ -331,7 +380,22 @@ modelRoles:
     fn only_literal_keys_are_moved() {
         assert!(literal_key("sk-abc123"));
         assert!(!literal_key("NINE_ROUTER_KEY"));
+        assert!(!literal_key("gw_key"));
+        assert!(!literal_key("$GW_KEY"));
         assert!(!literal_key("!pass show gw"));
+    }
+
+    #[test]
+    fn quoted_or_commented_keys_are_read_as_written_and_differing_keys_block_the_move() {
+        let one = |v: &str| split_legacy(&format!("providers:\n  cloudgo-cc:\n    apiKey: {v}\n")).unwrap().key;
+        assert_eq!(one("'sk-abc'").as_deref(), Some("sk-abc"));
+        assert_eq!(one("\"sk-abc\"").as_deref(), Some("sk-abc"));
+        assert_eq!(one("sk-abc  # team key").as_deref(), Some("sk-abc"));
+        let two = |cc: &str, cx: &str| {
+            split_legacy(&format!("providers:\n  cloudgo-cx:\n    apiKey: {cx}\n  cloudgo-cc:\n    apiKey: {cc}\n")).unwrap().keys_differ
+        };
+        assert!(two("sk-CC", "sk-CX"));
+        assert!(!two("sk-1", "'sk-1'"));
     }
 
     #[test]
@@ -344,10 +408,4 @@ modelRoles:
         assert_eq!(deployed_url(&home).as_deref(), Some("https://gw.example/llm"));
         std::fs::remove_dir_all(&home).unwrap();
     }
-}
-
-#[test]
-#[ignore]
-fn zz_smoke_ensure_gateway() {
-    ensure_gateway(Path::new(&std::env::var("HOME").unwrap())).unwrap();
 }

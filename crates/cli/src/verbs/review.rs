@@ -775,9 +775,13 @@ fn prepare_profile() -> Result<()> {
 
 /// The profile has its own credential store: give it the user's ai-gateway
 /// login (`omp auth export` → `omp --profile … auth import`), nothing else.
+/// A failure only warns: the review may run on a non-gateway model.
 fn copy_gateway_login() -> Result<()> {
     let out = Command::new("omp").args(["auth", "export"]).output()?;
-    let Ok(mut doc) = serde_json::from_slice::<Value>(&out.stdout) else { return Ok(()) };
+    let Ok(mut doc) = serde_json::from_slice::<Value>(&out.stdout) else {
+        ui::warn("ckit review: `omp auth export` failed; the review profile has no gateway login");
+        return Ok(());
+    };
     let Some(creds) = doc["credentials"].as_array_mut() else { return Ok(()) };
     creds.retain(|c| c["provider"].as_str().is_some_and(|p| p.starts_with("cloudgo-")));
     if creds.is_empty() {
@@ -787,10 +791,16 @@ fn copy_gateway_login() -> Result<()> {
         .args(["--profile", PROFILE, "auth", "import", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
+        .stderr(Stdio::piped())
         .spawn()?;
     child.stdin.take().ok_or_else(|| anyhow!("no stdin"))?.write_all(doc.to_string().as_bytes())?;
-    child.wait()?;
+    let res = child.wait_with_output()?;
+    if !res.status.success() {
+        ui::warn(&format!(
+            "ckit review: gateway login not copied into the review profile: {}",
+            String::from_utf8_lossy(&res.stderr).trim()
+        ));
+    }
     Ok(())
 }
 
@@ -837,12 +847,9 @@ fn run_omp(ws: &Workspace, pr: &Pr, model: Option<&str>) -> Result<Review> {
         .stdout(Stdio::from(std::fs::File::create(&log)?))
         // A file, not a pipe: a chatty omp would fill a pipe nobody reads until exit and hang.
         .stderr(Stdio::from(std::fs::File::create(ws.tmp.join("omp.err"))?));
-    // The ai-gateway vendor is an extension; --no-extensions still loads one named with -e.
-    if let Some(ext) = dirs::home_dir().map(|h| h.join(".omp/agent/extensions/cloudgo-gateway.ts")).filter(|p| p.exists()) {
-        cmd.arg("-e").arg(ext);
-    }
+    cmd.args(crate::verbs::harness::gateway::extension_args());
     if let Some(m) = model {
-        cmd.args(["--model", m]);
+        cmd.args(crate::models::model_args(m));
     }
     cmd.arg("-p").arg(prompt);
     let mut child = cmd.spawn().context("omp not found — install it (`8sync setup`, or curl -fsSL https://omp.sh/install | sh)")?;

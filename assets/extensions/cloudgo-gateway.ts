@@ -65,8 +65,8 @@ function importKey(providers: string[], key: string): Promise<void> {
 }
 
 async function fetchModels(baseUrl: string, apiKey: string | undefined) {
-  // An empty answer would be cached as this provider's whole roster for hours;
-  // a failure is retried within minutes, so a later login shows the models.
+  // An empty answer replaces this provider's roster with nothing until omp's
+  // next refresh; a failure keeps trying, so a later login shows the models.
   if (!apiKey) throw new Error("not logged in: /login → CloudGO Gateway");
   const res = await fetch(`${baseUrl}/models`, {
     headers: { authorization: `Bearer ${apiKey}`, "x-api-key": apiKey },

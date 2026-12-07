@@ -370,8 +370,9 @@ fn run_text(root: &FsPath, prompt: &str, model: Option<&str>) -> Option<String> 
         .stdin(Stdio::null())
         .stdout(Stdio::from(f))
         .stderr(Stdio::null());
+    cmd.args(crate::verbs::harness::gateway::extension_args());
     if let Some(m) = model {
-        cmd.args(["--model", m]);
+        cmd.args(crate::models::model_args(m));
     }
     cmd.arg("-p").arg(prompt);
     let mut child = cmd.spawn().ok()?;

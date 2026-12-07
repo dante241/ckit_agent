@@ -308,6 +308,7 @@ fn coord_args(root: &FsPath, sessions: &FsPath, fresh: bool, ext: &FsPath) -> Ve
     a.extend(["--mode", "json", "--approval-mode", "yolo", "--no-extensions", "--no-skills", "--session-dir"].map(Into::into));
     a.push(sessions.into());
     a.extend(["-e".into(), ext.into(), format!("--tools={TOOLS}").into()]);
+    a.extend(crate::verbs::harness::gateway::extension_args());
     a.extend(ModelConfig::load().class_flags(TaskClass::Plan).into_iter().map(Into::into));
     if !fresh {
         a.push("--continue".into());

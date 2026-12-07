@@ -12,6 +12,15 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.83] - 2026-12-07
+
+### Fixed
+- **The Board's Leader, coordinator and PM answer again on gateway models.** They start omp without extensions, so since 0.1.81 the `cloudgo-cc` / `cloudgo-cx` models did not exist there and those steps failed. They now load the cloudgo-gateway extension explicitly, as `ckit review` already did.
+- **A model with a thinking level works again in ckit.** `--model cloudgo-cc/claude-opus-5-5:high`, from `ckit ai --model`, `~/.config/ckit/models.toml`, `ckit review` or `CKIT_ENGINE_REVIEW_MODEL`, was refused with "Model … not found" after the gateway became an extension: omp does not read the `:level` part for an extension's models. ckit now passes it as `--thinking high`. Typing `omp --model cloudgo-cc/…:high` by hand still fails; use `omp --model cloudgo-cc/… --thinking high`.
+- **`ckit up` no longer deletes a `models.yml` it cannot read.** A file with a non-UTF-8 byte, or one owned by root, was taken for empty and removed. It is now left as it is, with a warning.
+- **The gateway key is moved over as written.** A key in single quotes or followed by a `# comment` was stored with the quotes or the comment, and the gateway answered 401. When `cloudgo-cc` and `cloudgo-cx` hold different keys, `ckit up` no longer stores one of them for both; it leaves both blocks and asks you to log in with `/login`. An `apiKey` naming an environment variable in lower case (`gw_key`) is no longer taken for the key itself.
+- `$CKIT_GATEWAY_URL` is checked and trimmed like `ckit harness gateway url` (an old `…/llm/claude/v1` value works). `gateway verify` accepts a key that may use only Codex models. `ckit review` warns when it cannot copy the gateway login into its profile instead of failing later with "model not found".
+
 ## [0.1.82] - 2026-12-07
 
 ### Fixed

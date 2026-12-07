@@ -468,6 +468,7 @@ pub(super) fn fork_session(plan: &FsPath, task: &str, qid: &str) -> Option<Fork>
 pub(super) fn answerer_args(root: &FsPath, fork: Option<&FsPath>, skills: bool) -> Vec<OsString> {
     let mut a: Vec<OsString> = vec!["--cwd".into(), root.into()];
     a.extend(["--mode", "json", "--no-extensions", "--tools=read,grep,glob"].map(Into::into));
+    a.extend(crate::verbs::harness::gateway::extension_args());
     if !skills {
         a.push("--no-skills".into());
     }

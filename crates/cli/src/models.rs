@@ -125,7 +125,7 @@ impl ModelConfig {
     /// whatever step saved it (a /cook run resuming its plan session at `high`).
     pub fn class_flags_with(&self, class: TaskClass, omp: &OmpRoles) -> Vec<String> {
         let mut out = self.flags_with(class, self.model_for(class));
-        if let Some(level) = self.resolve(class, omp).thinking {
+        if let Some(level) = self.resolve(class, omp).thinking.filter(|_| !out.iter().any(|f| f == "--thinking")) {
             out.push("--thinking".to_string());
             out.push(level);
         }
@@ -133,8 +133,7 @@ impl ModelConfig {
     }
 
     fn flags_with(&self, class: TaskClass, main: &str) -> Vec<String> {
-        let mut out = Vec::new();
-        push_flag(&mut out, "--model", main);
+        let mut out = model_args(main);
         self.push_role_flags(&mut out);
         // Advisor: passive per-turn rule/tool reviewer. On for substantive work,
         // skipped for trivial prompts to stay token-optimal.
@@ -244,6 +243,23 @@ pub fn thinking_of(model: &str) -> Option<String> {
     THINKING.contains(&level).then(|| level.to_string())
 }
 
+/// `--model <m>` for omp. omp does not resolve `provider/id:level` when an
+/// extension registers the provider (the ai-gateway vendor `cloudgo-cc`), so a
+/// provider-qualified id's level goes to `--thinking`. `@role:level` and ids
+/// whose `:` tail is not a level (`qwen:7b`) pass through unchanged.
+pub fn model_args(m: &str) -> Vec<String> {
+    let m = m.trim();
+    if m.is_empty() {
+        return Vec::new();
+    }
+    match m.rsplit_once(':') {
+        Some((base, level)) if base.contains('/') && !base.starts_with('@') && THINKING.contains(&level) => {
+            vec!["--model".into(), base.into(), "--thinking".into(), level.into()]
+        }
+        _ => vec!["--model".into(), m.into()],
+    }
+}
+
 impl ModelConfig {
     /// Resolve the `--model` a task class gets ([`Self::class_flags`]) through
     /// omp `modelRoles`.
@@ -319,6 +335,21 @@ pub fn classify(prompt: &str) -> TaskClass {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_provider_models_level_goes_to_thinking_and_other_selectors_pass_through() {
+        let v = |m: &str| model_args(m);
+        assert_eq!(v("cloudgo-cc/claude-opus-5-5:high"), ["--model", "cloudgo-cc/claude-opus-5-5", "--thinking", "high"]);
+        assert_eq!(v("@task:high"), ["--model", "@task:high"]);
+        assert_eq!(v("ollama/qwen:7b"), ["--model", "ollama/qwen:7b"]);
+        assert_eq!(v("opus"), ["--model", "opus"]);
+        assert!(v("  ").is_empty());
+        // One --thinking only, even when the class's resolved model also carries the level.
+        let mut cfg = ModelConfig::default();
+        cfg.tasks.insert("code".into(), "cloudgo-cc/claude-opus-5-5:high".into());
+        let f = cfg.class_flags_with(TaskClass::Code, &OmpRoles::default());
+        assert_eq!(f.iter().filter(|x| *x == "--thinking").count(), 1, "{f:?}");
+    }
 
     /// A resumed session must not keep another step's thinking level: board
     /// flags carry `--thinking` from the class's resolved model.
