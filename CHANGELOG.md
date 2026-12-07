@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.82] - 2026-12-07
+
+### Fixed
+- **omp starts after `ckit up` 0.1.81 on a machine whose `models.yml` held only the gateway.** Moving the gateway into the extension left `~/.omp/agent/models.yml` empty, and omp refuses an empty file: "Failed to load config file models, Schema error: root: must be an object (was null)". ckit now deletes `models.yml` when no provider is left in it, here and when the last `add-model` / `add-local-model` entry is removed. A machine already hit by 0.1.81 is repaired by `ckit up` to 0.1.82, or by deleting the empty `~/.omp/agent/models.yml`; the old content is in `models.yml.bak`, and the key is already in omp's credential store.
+
 ## [0.1.81] - 2026-12-07
 
 ### Changed

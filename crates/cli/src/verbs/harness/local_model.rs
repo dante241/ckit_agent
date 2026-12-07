@@ -364,16 +364,35 @@ fn save_registry(env: &env_detect::Env, reg: &[LocalModel]) -> Result<()> {
 }
 
 /// Regenerate the managed local-models block inside `~/.omp/agent/models.yml`
-/// from the registry. Preserves everything outside the sentinel block (e.g. the
-/// 9router gateway providers).
+/// from the registry. Preserves everything outside the sentinel block.
 pub(crate) fn sync_models_yml(env: &env_detect::Env, reg: &[LocalModel]) -> Result<()> {
     let path = env.home.join(".omp/agent/models.yml");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
-    let merged = insert_block(&strip_block(&existing), &render_block(reg));
+    write_models_yml(&path, &insert_block(&strip_block(&existing), &render_block(reg)))
+}
+
+/// Whether a models.yml body defines anything beyond comments and an empty
+/// `providers:` key.
+pub(crate) fn has_providers(body: &str) -> bool {
+    body.lines().any(|l| {
+        let t = l.trim();
+        !t.is_empty() && !t.starts_with('#') && t != "providers:"
+    })
+}
+
+/// Write `models.yml`, or delete it when nothing but comments and an empty
+/// `providers:` is left: omp refuses to start on an empty or null document.
+pub(crate) fn write_models_yml(path: &std::path::Path, body: &str) -> Result<()> {
+    if !has_providers(body) {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e.into()),
+            _ => return Ok(()),
+        }
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
-    std::fs::write(&path, merged)?;
+    std::fs::write(path, body)?;
     Ok(())
 }
 
@@ -594,4 +613,24 @@ fn usage() {
     ui::info("Loads GGUF via mistral.rs (Rust, memory-safe), serves an OpenAI endpoint,");
     ui::info("and registers it in ~/.omp/agent/models.yml as `local/<name>`.");
     ui::info("Then: 8sync ai --model local/<name> \"…\"  ·  main: 8sync harness model default local/<name>");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::write_models_yml;
+
+    #[test]
+    fn a_models_yml_without_providers_is_removed_not_written_empty() {
+        let dir = std::env::temp_dir().join(format!("ckit-models-yml-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("models.yml");
+        std::fs::write(&path, "providers:\n  old: {}\n").unwrap();
+        for empty in ["", "providers:\n", "# note\nproviders:\n\n"] {
+            write_models_yml(&path, empty).unwrap();
+            assert!(!path.exists(), "{empty:?} must remove models.yml");
+        }
+        write_models_yml(&path, "providers:\n  local: {baseUrl: x}\n").unwrap();
+        assert!(path.exists());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

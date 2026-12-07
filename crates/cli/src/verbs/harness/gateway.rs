@@ -69,6 +69,10 @@ pub(crate) fn harness_gateway(env: &env_detect::Env, args: &[String]) -> Result<
 pub(crate) fn ensure_gateway(home: &Path) -> Result<()> {
     let models = home.join(".omp/agent/models.yml");
     let raw = std::fs::read_to_string(&models).unwrap_or_default();
+    if models.exists() && !super::local_model::has_providers(&raw) {
+        // An earlier migration left it empty; omp will not start on that.
+        super::local_model::write_models_yml(&models, &raw)?;
+    }
     let legacy = split_legacy(&raw);
     let url = env_url()
         .or_else(|| deployed_url(home))
@@ -85,7 +89,7 @@ pub(crate) fn ensure_gateway(home: &Path) -> Result<()> {
         return Ok(());
     }
     std::fs::write(models.with_extension("yml.bak"), &raw)?;
-    std::fs::write(&models, &legacy.rest)?;
+    super::local_model::write_models_yml(&models, &legacy.rest)?;
     ui::ok(&format!(
         "{} now come from the cloudgo-gateway extension; key moved into omp's credential store, \
          provider blocks removed from models.yml (backup: models.yml.bak)",

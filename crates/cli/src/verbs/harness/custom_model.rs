@@ -309,16 +309,12 @@ fn save_registry(env: &env_detect::Env, reg: &[CustomModel]) -> Result<()> {
 
 /// Regenerate the managed custom-models block inside `~/.omp/agent/models.yml`
 /// from the registry. Strips only our own sentinel block, so the local-models
-/// block and the 9router gateway providers are preserved.
+/// block and the user's own providers are preserved.
 fn sync_models_yml(env: &env_detect::Env, reg: &[CustomModel]) -> Result<()> {
     let path = env.home.join(".omp/agent/models.yml");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let merged = super::local_model::insert_block(&strip_block(&existing), &render_block(reg));
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    std::fs::write(&path, merged)?;
-    Ok(())
+    super::local_model::write_models_yml(&path, &merged)
 }
 
 /// Remove the managed custom-models sentinel block (if present) from a body.
