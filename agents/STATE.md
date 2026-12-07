@@ -11,7 +11,7 @@ Fix Windows `ckit setup`: `models.yml` and `codegraph` missing after install.
 - [x] `cargo build`/`test` (20) pass; `ckit setup --dry-run` shows local-first order + consistent `ckit-path.fish`.
 
 ## Current step
-Waiting on user: deploy gateway first, then commit + ckit release (order matters). Known omp 19.4.8 limit: `--model cloudgo-cc/x:high` not found for extension providers (also static ones); `--thinking`, role flags and config modelRoles with suffix work. Dynamic haiku-5-5 shows 100K ctx (omp catalog merge), gateway says 1M — not fixed.
+DONE — v0.1.81. Known omp 19.4.8 limit: `--model cloudgo-cc/x:high` not found for extension providers (also static ones); `--thinking`, role flags and config modelRoles with suffix work. Dynamic haiku-5-5 shows 100K ctx (omp catalog merge), gateway says 1M — not fixed. Gateway commit `ce60764` not pushed to git.cloudgo.vn.
 
 ## Previous
 DONE — Windows setup robustness fix implemented, host-verified. Ready to commit.

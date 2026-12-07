@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.81] - 2026-12-07
+
 ### Changed
 - **The team ai-gateway is an omp vendor: `/login` → CloudGO Gateway, then pick a model in `/model`.** A new omp extension, `~/.omp/agent/extensions/cloudgo-gateway.ts`, registers `cloudgo-cc` (Claude) and `cloudgo-cx` (Codex) the way omp's own vendors are registered. The model list, prices, context windows and thinking settings come from the gateway's `/models` answer, so a model the gateway adds shows up without a new ckit release. The key lives in omp's credential store (`agent.db`), not in a text file; one login covers both providers. `ckit harness gateway url <URL>` deploys the extension for that gateway; `ckit harness gateway key <KEY>` stores the key without the TUI; `verify` checks that omp lists the gateway's models. `ckit up` moves an existing setup over by itself: it stores the key from the old `cloudgo-cc` / `cloudgo-cx` blocks, removes those blocks from `~/.omp/agent/models.yml` (backup `models.yml.bak`; your other providers stay) and removes `gw-prewarm.ts`, whose cache pre-warm the new extension carries. The gw-quota footer reads the active model's provider instead of `models.yml`. `ckit review` loads the extension and copies the gateway login into its profile. `ckit harness gateway apply` is gone. Selectors with a thinking suffix (`--model cloudgo-cc/claude-opus-5-5:high`) are not accepted for extension providers by omp 19.4.8; use `--thinking high` or the role flags (`--smol`, `--plan`, `--slow`, `@role`), which do accept it. Needs the gateway release that adds the model metadata to `/models`. Restart omp after `ckit up`.
 
