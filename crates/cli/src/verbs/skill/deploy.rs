@@ -586,11 +586,12 @@ pub(crate) fn ensure_omp_memory_config(home: &Path) -> Result<()> {
 }
 
 /// Seed the team-default model-role routing into `~/.omp/agent/config.yml` so a
-/// fresh machine's omp knows which model to use per role (default/plan/smol/
-/// tiny/commit). Roles point at the ai-gateway providers the cloudgo-gateway
-/// extension registers; they resolve once the user has logged in. Key-presence
-/// idempotent: if the file already has a `modelRoles:` block (user-configured),
-/// it is left untouched.
+/// fresh machine's omp knows which model to use per role (default/plan/slow/
+/// task/smol/tiny/commit/memory). Roles point at the ai-gateway providers the
+/// cloudgo-gateway extension registers; they resolve once the user has logged
+/// in. `task` is the subagents' model: without it omp runs them on another
+/// role's model. Key-presence idempotent: if the file already has a
+/// `modelRoles:` block (user-configured), it is left untouched.
 pub(crate) fn ensure_omp_model_roles(home: &Path) -> Result<()> {
     let cfg = home.join(".omp/agent/config.yml");
     if let Some(p) = cfg.parent() { std::fs::create_dir_all(p)?; }
@@ -604,12 +605,15 @@ pub(crate) fn ensure_omp_model_roles(home: &Path) -> Result<()> {
         "modelRoles:\n  \
          default: cloudgo-cc/claude-opus-5-5:medium\n  \
          plan: cloudgo-cc/claude-opus-5-5:high\n  \
+         slow: cloudgo-cc/claude-opus-5-5:high\n  \
+         task: cloudgo-cc/claude-opus-5-5:medium\n  \
          smol: cloudgo-cc/claude-sonnet-5-5:medium\n  \
          tiny: cloudgo-cc/claude-haiku-5-5:low\n  \
-         commit: cloudgo-cc/claude-sonnet-5-5:medium\n",
+         commit: cloudgo-cc/claude-sonnet-5-5:medium\n  \
+         memory: cloudgo-cc/claude-sonnet-5-5:medium\n",
     );
     std::fs::write(&cfg, s)?;
-    ui::ok("modelRoles seeded (ai-gateway: opus for default/plan, sonnet for smol/commit, haiku for tiny)");
+    ui::ok("modelRoles seeded (ai-gateway: opus for default/plan/slow/subagents, sonnet for smol/commit/memory, haiku for tiny)");
     Ok(())
 }
 

@@ -407,6 +407,52 @@ pub(crate) fn set_advisor_toml(path: &std::path::Path, on: bool) -> Result<()> {
     Ok(())
 }
 
+/// Bare model names earlier ckit releases shipped in `models.toml`. omp matched
+/// them to the gateway providers of the old `models.yml`; the gateway extension's
+/// models do not win that match, so `opus` lands on the built-in `anthropic`
+/// provider and `glm` on `alibaba-token-plan`, neither holding a key here.
+const RETIRED_SHORT_NAMES: [&str; 2] = ["glm", "opus"];
+
+/// `harness global`: point the retired short names in `models.toml` at the
+/// shipped default for that key (`[tasks] plan` → `@plan`, `[roles]` → omp's own).
+pub(crate) fn retire_short_names(home: &std::path::Path) {
+    let path = crate::brand::config_dir(home).join("models.toml");
+    match retire_short_names_in(&path) {
+        Ok(keys) if !keys.is_empty() => ui::ok(&format!(
+            "{}: {} now follow omp's modelRoles (bare glm/opus no longer reach the team gateway)",
+            path.display(),
+            keys.join(", ")
+        )),
+        Ok(_) => {}
+        Err(e) => ui::warn(&format!("{e:#}")),
+    }
+}
+
+/// The `section.key`s rewritten; the file is written only when there is one.
+fn retire_short_names_in(path: &std::path::Path) -> Result<Vec<String>> {
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let mut doc = read_models_doc(path)?;
+    let shipped = assets::read("configs/models.toml").and_then(|s| toml::from_str::<toml::Value>(&s).ok());
+    let mut changed = Vec::new();
+    for section in ["roles", "tasks"] {
+        let Some(tbl) = doc.get_mut(section).and_then(toml::Value::as_table_mut) else { continue };
+        for (key, value) in tbl.iter_mut() {
+            if !value.as_str().is_some_and(|v| RETIRED_SHORT_NAMES.contains(&v.trim())) {
+                continue;
+            }
+            let default = shipped.as_ref().and_then(|s| s.get(section)?.get(key)?.as_str()).unwrap_or("");
+            *value = toml::Value::String(default.to_string());
+            changed.push(format!("{section}.{key}"));
+        }
+    }
+    if !changed.is_empty() {
+        std::fs::write(path, toml::to_string(&doc)?)?;
+    }
+    Ok(changed)
+}
+
 /// Parse `models.toml` for an edit. A missing file is an empty table; an
 /// unparsable one is an error, so a typo never gets every other key wiped.
 fn read_models_doc(path: &std::path::Path) -> Result<toml::Value> {
@@ -451,6 +497,37 @@ mod advisor_tests {
         assert!(set_advisor_toml(&p, false).is_err());
         assert!(set_model_toml(&p, "tasks", "code", "glm").is_err());
         assert_eq!(std::fs::read_to_string(&p).unwrap(), broken);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retired_short_names_follow_omp_roles_and_full_ids_stay() {
+        let dir = std::env::temp_dir().join(format!("ckit-retire-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("models.toml");
+        std::fs::write(
+            &p,
+            "advisor = false\n[roles]\nplan = \"opus\"\nslow = \"cloudgo-cc/claude-opus-5-5:high\"\n\
+             [tasks]\nplan = \"glm\"\nreview = \"opus\"\ncode = \"@task\"\n",
+        )
+        .unwrap();
+
+        let mut changed = retire_short_names_in(&p).unwrap();
+        changed.sort();
+        assert_eq!(changed, ["roles.plan", "tasks.plan", "tasks.review"]);
+        let cfg: crate::models::ModelConfig = toml::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
+        assert!(!cfg.advisor);
+        assert_eq!(cfg.roles.plan, "");
+        assert_eq!(cfg.roles.slow, "cloudgo-cc/claude-opus-5-5:high");
+        assert_eq!(cfg.tasks["plan"], "@plan");
+        assert_eq!(cfg.tasks["review"], "@slow");
+        assert_eq!(cfg.tasks["code"], "@task");
+
+        // Nothing left to retire: the file is not rewritten.
+        let before = std::fs::read_to_string(&p).unwrap();
+        assert!(retire_short_names_in(&p).unwrap().is_empty());
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), before);
+        assert!(retire_short_names_in(&dir.join("missing.toml")).unwrap().is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

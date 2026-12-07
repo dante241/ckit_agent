@@ -12,6 +12,10 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Fixed
+- **New machines no longer route `ckit ai` to providers they have no key for.** The bundled `~/.config/ckit/models.toml` named models `opus` and `glm`. With the gateway as an extension, omp matches those to the built-in `anthropic` and `alibaba-token-plan` providers, so a fresh machine answered "No API key found". It now points at omp's own roles (`@plan` for planning, `@slow` for review and debugging, the default model for the rest). `ckit up` rewrites a bare `opus` / `glm` in an existing `models.toml` the same way; full ids like `cloudgo-cc/claude-opus-5-5:high` are kept.
+- **A fresh `config.yml` also sets the `task` (subagents), `slow` and `memory` roles.** `task` and `slow` use Opus 5.5 and `memory` uses Sonnet 5.5, all on the gateway. A `config.yml` that already has `modelRoles` is not changed.
+
 ## [0.1.83] - 2026-12-07
 
 ### Fixed

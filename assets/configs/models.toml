@@ -1,20 +1,20 @@
-# ~/.config/8sync/models.toml — adaptive model routing for omp.
+# ~/.config/8sync/models.toml — which omp model `8sync ai` / `8sync .` / Board use.
 #
-# PHILOSOPHY (8 Sync Dev):
-#   Opus = việc cần TƯ DUY (plan · review · debug · ảnh/vision · suy luận sâu).
-#   GLM  = việc CƠ HỌC ít logic (code · edit · đọc file · xoá · default · trivial).
+# Models live in omp: the team ai-gateway's models (cloudgo-cc / cloudgo-cx)
+# and omp's `modelRoles` in ~/.omp/agent/config.yml (default · plan · slow ·
+# smol · tiny · task …). This file only points at them:
+#   "@plan", "@slow", "@task" … = the model omp's modelRoles gives that role
+#   "provider/model-id[:level]" = one exact model (e.g. cloudgo-cc/claude-opus-5-5:high)
+#   ""                          = let omp decide (its modelRoles.default)
+# Avoid bare short names ("opus", "glm"): omp may match them to a built-in
+# provider this machine has no key for.
 #
-# 8sync classifies each `8sync ai "<prompt>"` into a task class and passes the
-# matching model to omp via `--model`. omp resolves the name against its own
-# catalog with fuzzy matching, so short names work: "glm", "opus", "haiku",
-# "codex", or a full "provider/model-id". The [roles] models are passed as
-# --plan / --smol / --slow so omp's OWN routing uses your picks too.
+# 8sync classifies each `8sync ai "<prompt>"` into a task class ([tasks]) and
+# passes that model as --model. [roles] are passed as --plan / --smol / --slow
+# and override omp's modelRoles for that launch; empty keeps omp's own.
 #
-# Edit freely (or via `8sync harness model <key> <value>`). "" = let omp decide.
-# Override one call:  8sync ai --model opus "review this PR"
-#
-# Vision/ảnh: omp has no --vision CLI flag, so set it in omp's own config:
-#   ~/.omp/agent/config.yml →  modelRoles: { vision: opus }   (images → Opus)
+# Edit freely (or via `8sync harness model <key> <value>`).
+# Override one call:  8sync ai --model @slow "review this PR"
 
 # advisor = passive per-turn reviewer that checks each turn against the rules
 # (code-intel first, correct tool names, open SKILL.md) and injects corrective
@@ -24,15 +24,15 @@
 advisor = true
 
 [roles]
-default = "glm"     # main working model — code/edit/read/delete (mechanical) → GLM
-plan    = "opus"    # architectural planning → Opus (deep thinking)
-smol    = "glm"     # cheap/fast: titles + memory (mechanical) → GLM
-slow    = "opus"    # deep reasoning / hard bugs → Opus
+default = ""
+plan    = ""
+smol    = ""
+slow    = ""
 
 [tasks]
 # Prompt class → model. Classes detected heuristically: plan | review | debug | code | trivial
-plan    = "opus"    # planning            → thinking → Opus
-review  = "opus"    # code review         → thinking → Opus
-debug   = "opus"    # debugging           → thinking → Opus
-code    = "glm"     # write/edit code     → mechanical → GLM
-trivial = "glm"     # tiny mechanical ops → GLM
+plan    = "@plan"   # planning   → omp's plan model
+review  = "@slow"   # code review → omp's slow (deep reasoning) model
+debug   = "@slow"   # debugging   → omp's slow model
+code    = ""        # write/edit  → omp's default model
+trivial = ""        # tiny ops    → omp's default model
