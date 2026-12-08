@@ -12,6 +12,8 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.85] - 2026-12-08
+
 ### Changed
 - **vtiger `/review-pr` sizes the MR before reviewing it.** A new `mr-profile.sh` counts code lines, files, modules and risk areas (migrations, handlers, permissions, file writes, SQL, request input, XSS…) and proposes a tier. Small MRs (S) are reviewed by the main agent alone; M uses 2 reviewer agents, L uses 3, XL splits the files by module. The main agent can raise or lower the tier and the comment says which tier was used. `--tier S|M|L|XL` forces one.
 - **Fewer agents and less waiting.** The separate business-manifest agent is gone (the main agent lists the ticket requirements itself), the 5 overlapping reviewers became 3 non-overlapping ones, and blocker findings are checked by one validator instead of one per finding.
