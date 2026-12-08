@@ -53,10 +53,8 @@ done
 FAIL=0
 
 echo "== Lint (${#FILES[@]} PHP files)"
-for bin in "$PHP83"; do
-	for f in "${FILES[@]}"; do
-		out=$("$bin" -l "$f" 2>&1) || { echo "LINT FAIL [$("$bin" -r 'echo PHP_VERSION;')] $out"; FAIL=1; }
-	done
+for f in "${FILES[@]}"; do
+	out=$("$PHP83" -l "$f" 2>&1) || { echo "LINT FAIL $out"; FAIL=1; }
 done
 [ "$FAIL" -eq 0 ] && echo "lint OK on $("$PHP83" -r 'echo PHP_VERSION;')"
 

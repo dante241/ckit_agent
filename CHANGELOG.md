@@ -12,6 +12,13 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+### Changed
+- **vtiger `/review-pr` sizes the MR before reviewing it.** A new `mr-profile.sh` counts code lines, files, modules and risk areas (migrations, handlers, permissions, file writes, SQL, request input, XSS…) and proposes a tier. Small MRs (S) are reviewed by the main agent alone; M uses 2 reviewer agents, L uses 3, XL splits the files by module. The main agent can raise or lower the tier and the comment says which tier was used. `--tier S|M|L|XL` forces one.
+- **Fewer agents and less waiting.** The separate business-manifest agent is gone (the main agent lists the ticket requirements itself), the 5 overlapping reviewers became 3 non-overlapping ones, and blocker findings are checked by one validator instead of one per finding.
+- **Less noise in review comments.** Method length is no longer flagged, missing edge cases count only when a concrete input breaks the code, and PERFORMANCE blocks merge only for N+1, unbounded queries on hot paths and unguarded heavy work. The comment lists blockers first and folds MEDIUM/LOW into a collapsible block.
+- **Ticket requirements are judged by the main agent.** A requirement already shipped by an earlier MR of the same ticket counts as done, and a requirement the MR deliberately changes (with the reason in the MR description) is a non-blocking note to update the ticket instead of a blocker. `--dry-run` now always wins over asking and cleans up its scratch files.
+- Fixed the skill saying "merge (squash)" in one place while forbidding squash elsewhere, and the wrong template path for custom views.
+
 ## [0.1.84] - 2026-12-07
 
 ### Fixed

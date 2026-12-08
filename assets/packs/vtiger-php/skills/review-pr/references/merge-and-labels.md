@@ -1,30 +1,29 @@
-# Step 6.5–7.5: Labels, merge decision, PMS update
+# Step 7: Labels, merge, PMS update
 
-### Step 6.5: Gán label kết quả review
+### Label kết quả review
 
 ```bash
 # Xóa label cũ (clean trạng thái trước đó nếu review lại)
 glab mr update <MR_NUMBER> --repo $REPO --unlabel "Cần Fix,Review Failed,Dev done,Chờ release,Đã release"
 
-# PASS (không có lỗi CRITICAL/HIGH/PERFORMANCE):
+# PASS (không có lỗi chặn merge):
 #   Gắn label "Dev done" — release-check sẽ transition sang "Chờ release" sau khi verify PMS ticket
 glab mr update <MR_NUMBER> --repo $REPO --label "Dev done"
 
-# Có lỗi CRITICAL/HIGH/PERFORMANCE:
+# Có lỗi chặn merge (CRITICAL/HIGH/PERFORMANCE, REQ missing/partial, GATE FAIL):
 glab mr update <MR_NUMBER> --repo $REPO --label "Cần Fix"
 ```
 
-### Step 7: Merge Decision
+### Merge
 
-**Default: Auto-merge nếu không có lỗi CRITICAL/HIGH/PERFORMANCE.**
+**Default: Auto-merge nếu không có lỗi chặn merge.**
 
 **Điều kiện merge:**
-- ✅ Không có lỗi CRITICAL hoặc HIGH
-- ✅ Không có lỗi PERFORMANCE (bất kỳ severity nào do Agent 1 phát hiện)
-- ✅ `GATE: PASS` hoặc `GATE: SKIP (no PHP files)` từ `scripts/php-gate.sh` (Step 2.6) chạy trên đúng head đang merge — head đổi sau khi chạy gate → chạy lại
+- ✅ Không có lỗi CRITICAL, HIGH, PERFORMANCE; không REQ `missing`/`partial`
+- ✅ `GATE: PASS` hoặc `GATE: SKIP (no PHP files)` từ `scripts/php-gate.sh` (Step 1) chạy trên đúng head đang merge — head đổi sau khi chạy gate → chạy lại
 - ✅ Không có flag `--no-merge` hoặc `--dry-run`
-- ✅ Comment đã được post thành công ở Step 6
-- ✅ Label "Dev done" đã gán xong ở Step 6.5
+- ✅ Comment đã post thành công
+- ✅ Label "Dev done" đã gán xong
 
 **Nếu đủ điều kiện:**
 
@@ -51,7 +50,7 @@ glab mr update <MR_NUMBER> --repo $REPO --label "Cần Fix"
 
 **BẮT BUỘC:** KHÔNG dùng `--squash` và KHÔNG dùng `--remove-source-branch`. Nhánh ticket được dọn khi ticket đã release (label `Đã release`), không dọn lúc merge vào master.
 
-**Nếu có lỗi CRITICAL/HIGH/PERFORMANCE:**
+**Nếu có lỗi chặn merge:**
 - KHÔNG merge
 - Báo cáo: "MR có <N> lỗi chặn merge (gồm <X> lỗi PERFORMANCE). Vui lòng fix trước khi merge."
 
@@ -61,9 +60,9 @@ glab mr update <MR_NUMBER> --repo $REPO --label "Cần Fix"
 **Nếu có flag `--dry-run`:**
 - Chỉ in kết quả ra terminal, KHÔNG làm gì thêm
 
-### Step 7.5: Update PMS ticket (BẮT BUỘC sau khi merge thành công)
+### Update PMS ticket (BẮT BUỘC sau khi merge thành công)
 
-**Điều kiện chạy:** Step 7 đã merge thành công VÀ không có `--dry-run`/`--no-merge`.
+**Điều kiện chạy:** đã merge thành công VÀ không có `--dry-run`/`--no-merge`.
 
 1. Kiểm tra `$TICKET_VALID_NEXT_STATUSES` từ Step 0.6 (ticket_detail response) để biết status nào đang hợp lệ.
 

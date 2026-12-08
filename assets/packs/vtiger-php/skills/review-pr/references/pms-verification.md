@@ -15,22 +15,12 @@
    - Parse danh sách lỗi đã phát hiện (CRITICAL, HIGH, MEDIUM)
    - Ghi nhận số lỗi cũ theo severity
    - Lưu vào context: `$PREVIOUS_ISSUES` = danh sách lỗi cũ
-   - Ở Step 3, truyền `$PREVIOUS_ISSUES` cho tất cả agents kèm instruction:
+   - Truyền `$PREVIOUS_ISSUES` cho reviewer (main, hoặc subagent qua `context.md`) kèm instruction:
      > "Đây là danh sách lỗi đã phát hiện từ review trước. Kiểm tra xem:
      > (a) Lỗi nào đã được fix? → đánh dấu RESOLVED
      > (b) Lỗi nào vẫn còn? → giữ nguyên, không cần mô tả lại chi tiết
      > (c) Có lỗi MỚI nào chưa phát hiện lần trước? → flag là NEW"
-   - Ở Step 6, comment format thêm section so sánh:
-     ```markdown
-     ### So sánh với review trước
-     - :white_check_mark: Đã fix: <count> lỗi
-     - :warning: Chưa fix: <count> lỗi
-     - :new: Phát hiện mới: <count> lỗi
-
-     **Chi tiết lỗi đã fix:**
-     - ~~Lỗi cũ #1: mô tả~~ → RESOLVED
-     - ~~Lỗi cũ #2: mô tả~~ → RESOLVED
-     ```
+   - Comment (Step 7) thêm mục "So sánh với review trước" theo `comment-templates.md`: đã fix (gạch tên lỗi cũ), chưa fix (chỉ số thứ tự), mới.
 
    Nếu **không** có review cũ → bỏ qua, review bình thường (first review)
 
