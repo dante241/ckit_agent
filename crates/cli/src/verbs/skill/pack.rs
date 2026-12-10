@@ -117,7 +117,7 @@ pub(crate) fn ensure_listed_packs(home: &Path, root: &Path) {
     }
 }
 
-/// `8sync up` / harness passes: refresh the store of every pack this machine
+/// `ckit up` / harness passes: refresh the store of every pack this machine
 /// uses. Projects that v0.1.47 recorded for re-linking are migrated to the
 /// extension once, then the record is dropped.
 pub(crate) fn refresh_stores(home: &Path) {

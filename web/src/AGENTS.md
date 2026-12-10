@@ -8,7 +8,7 @@ Bạn đang ở **sub-folder**. Rule + skill force-load đầy đủ KHÔNG lặ
 - **Root rules + skill list:** `/Library/WebServer/Documents/source/dante/ckit/AGENTS.md`
 - **Rules always-on:** `~/.omp/agent/APPEND_SYSTEM.md` (omp nhúng vào MỌI system prompt)
 
-**Always-on (đọc trước tool call đầu tiên, ĐÚNG thứ tự):** codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing → locate-anything.
+**Always-on (đọc trước tool call đầu tiên, ĐÚNG thứ tự):** codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing → locate-anything.
 SKILL.md ở `<root>/.omp/skills/<name>/` hoặc `~/.omp/skills/<name>/`.
 
 **Cách tận dụng (bắt buộc):** `codegraph` cho mọi explore code (query/callers/callees — KHÔNG grep) · `karpathy` + `ponytail` = YAGNI, làm ít nhất, xoá > thêm · `assp` cho copy/offer hướng người dùng · **`impeccable` = design system CHUẨN, BẮT BUỘC cho mọi UI/design/redesign/audit (kèm `references/house/*`)** + `taste` chống slop.
