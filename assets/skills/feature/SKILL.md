@@ -8,7 +8,7 @@ description: "Quản lý feature LỚN nhiều phase, nhiều ngày, xuyên sess
 
 > Chống "đi 1 nẻo": tổng thể + vị trí lưu ở FILE (`agents/planning/<slug>/`), không ở context tạm.
 > Mỗi feature lớn = 1 folder. Loop phase: Discuss → Plan → Execute → Verify → Ship.
-> Execute KHÔNG tự dựng engine riêng — nó FEED engine `engine_*` có sẵn của 8sync (thứ tự phụ thuộc, chặn chồng file, verify-gate, doom-loop guard, commit theo file, worktree đã enforce trong code). Trong omp các tool này là lệnh `bash`: `engine_plan`, `engine_ready`, `engine_next`, `engine_verify`, `engine_advance`, `engine_status`, `engine_worktree` (`<tool> --help` một lần, rồi gọi với `-j '<json>'`).
+> Execute KHÔNG tự dựng engine riêng — nó FEED engine `engine_*` có sẵn của ckit (thứ tự phụ thuộc, chặn chồng file, verify-gate, doom-loop guard, commit theo file, worktree đã enforce trong code). Trong omp các tool này là lệnh `bash`: `engine_plan`, `engine_ready`, `engine_next`, `engine_verify`, `engine_advance`, `engine_status`, `engine_worktree` (`<tool> --help` một lần, rồi gọi với `-j '<json>'`).
 
 ## Usage
 
@@ -27,9 +27,9 @@ description: "Quản lý feature LỚN nhiều phase, nhiều ngày, xuyên sess
                            (KHÔNG bọc phase vào subagent); dừng khi gate không DONE. Chi tiết: references/auto.md §--all.
 ```
 
-> **Deterministic ops cũng có ở verb `8sync feature`** (nhanh, không cần model): `8sync feature new|switch|status|list`.
+> **Deterministic ops cũng có ở verb `ckit feature`** (nhanh, không cần model): `ckit feature new|switch|status|list`.
 > Còn `plan`/`go`/`ship` cần model phán đoán → chạy trong 1 session omp qua `/feature`.
-> Chạy không người trông (đi làm, qua đêm…): `8sync feature run` (kèm `--until HH:MM` nếu cần giờ dừng) — mỗi bước 1 process `omp -p` mới, sang phase theo `phase_gate.py`, báo cáo ở `agents/planning/<slug>/RUN-REPORT.md`.
+> Chạy không người trông (đi làm, qua đêm…): `ckit feature run` (kèm `--until HH:MM` nếu cần giờ dừng) — mỗi bước 1 process `omp -p` mới, sang phase theo `phase_gate.py`, báo cáo ở `agents/planning/<slug>/RUN-REPORT.md`.
 
 ## Dispatch (đọc STATE → biết đang đâu)
 
@@ -57,7 +57,7 @@ Nếu args chứa `--auto` (dù có/không subcommand) → **BẮT BUỘC load `
 - **KHÔNG dùng `ask`** cho điểm-quyết-định triển khai → thay bằng spawn `task` subagent (`agent: scout` / `agent: task`) đóng vai discuss + tự quyết theo ràng buộc PROJECT/REQUIREMENTS. Tự tra repo/DB trước khi coi là "phải hỏi".
 - **KHÔNG dừng ở user-gate** (gate 2 plan, gate cuối go) → tự duyệt (plan-review thay vai gate chất lượng) rồi chạy tiếp.
 - **Block** (thiếu credential/môi trường/dữ liệu thật subagent không tra được) → SKIP item đó, ghi NEEDS-CONFIRM vào VERIFICATION/STATE, **code nốt phần còn lại của phase**. Không stall cả phase vì 1 item.
-- **1 lệnh `--auto` = chạy TRỌN 1 phase**: `plan` (nếu chưa có PLAN) → `go` (hết task theo đồ thị phụ thuộc) → self-check AC. Dừng ở ranh giới phase kế; chạy tiếp mọi phase → `--all` (hoặc `8sync feature run` khi không ngồi máy).
+- **1 lệnh `--auto` = chạy TRỌN 1 phase**: `plan` (nếu chưa có PLAN) → `go` (hết task theo đồ thị phụ thuộc) → self-check AC. Dừng ở ranh giới phase kế; chạy tiếp mọi phase → `--all` (hoặc `ckit feature run` khi không ngồi máy).
 - Chỉ escalate user thật sự khi: hành động không đảo được/outward-facing (push, xoá data, gọi API production).
 
 Chi tiết luật + cách spawn subagent discuss: `references/auto.md`.
@@ -79,7 +79,7 @@ Chi tiết luật + cách spawn subagent discuss: `references/auto.md`.
 - **Cập nhật:** task xong → STATE.Log + next_action · phase xong → ROADMAP tick + STATE.progress + bản đồ `docs/knowledge/` (R16) · feature xong → `agents/KNOWLEDGE.md` + `agents/DECISIONS.md`.
 - **Parallel:** PLAN khai `[depends:]` + `[file:]` mỗi task → `go` dev song song mọi task đủ phụ thuộc + khác file (tối đa `config.workflow.max_parallel_tasks`, mặc định 4), task dev xong test ngay trong lúc task khác còn dev, test lỗi → dev lại. `parallelization === false` → cùng vòng nhưng 1 task một lúc (debug/máy yếu).
 - **Commit:** commit **atomic mỗi task xong** trong `go`: `engine_verify` PASS → `engine_advance {commit:true, files:[file của task]}` (engine chỉ commit các file đó; từ chối commit cả tree khi task khác đang chạy). Conventional Commits, tiếng Anh, `<type>: M<x> - T<n> <desc>`, no AI ref. Feature branch + ticket là **TUỲ CHỌN** (STATE `branch`/`ticket` có thể trống). **KHÔNG `git push`/PR trừ khi user yêu cầu**. Chi tiết: `references/execute.md` §Commit + R8.
-- **Model:** 8sync sở hữu chọn model qua `~/.config/8sync/models.toml` (xem/sửa: `8sync harness model`) + role của `task` subagent. Skill NEVER hardcode tên model; chỉ chọn `agent: <role>` đúng vai (bảng **Agent theo vai** trong `references/feature-rules.md`).
+- **Model:** ckit sở hữu chọn model qua `~/.config/ckit/models.toml` (xem/sửa: `ckit harness model`) + role của `task` subagent. Skill NEVER hardcode tên model; chỉ chọn `agent: <role>` đúng vai (bảng **Agent theo vai** trong `references/feature-rules.md`).
 - **Context của orchestrator:** chi phí main ≈ số lượt × độ dài context (lần chạy thật: main 43k → 325k token, tốn ngang mọi dev cộng lại). Mỗi bước (new · plan · go · ship) 1 session mới — state nằm ở file, không cần transcript bước trước; tài liệu dài + mọi sửa code/test do subagent viết; prompt subagent = con trỏ tới file, không chép nội dung; gộp lời gọi độc lập vào 1 lượt. Chi tiết: `commands/feature.md` §Model + context budget.
 
 ## Neo vào codebase (brownfield) — R7

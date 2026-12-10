@@ -152,7 +152,7 @@ pub(super) fn message_cost(m: &serde_json::Value) -> f64 {
     }
 }
 
-/// The boss's note inside the steer the engine injected (see `8sync-engine.ts`).
+/// The boss's note inside the steer the engine injected (see `ckit-engine.ts`).
 fn steer_note(text: &str) -> Option<String> {
     const NOTE: &str = " while you work (it overrides the plan where they conflict): ";
     if text.starts_with("Message from ") {

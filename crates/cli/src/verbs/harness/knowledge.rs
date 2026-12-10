@@ -58,7 +58,7 @@ fn fetch_readme(root: &Path, refresh: bool) -> Result<String, String> {
 
 fn curl_text(url: &str) -> Result<String, String> {
     let out = std::process::Command::new("curl")
-        .args(["-fsSL", "--max-time", "15", "-A", "8sync-harness-knowledge", url])
+        .args(["-fsSL", "--max-time", "15", "-A", "ckit-harness-knowledge", url])
         .output()
         .map_err(|e| format!("spawn curl: {e}"))?;
     if !out.status.success() {
@@ -169,7 +169,7 @@ pub(crate) fn apply_entries(
     let path = dir.join("REFERENCES.md");
     let existing = std::fs::read_to_string(&path).unwrap_or_default();
     let mut out = if existing.trim().is_empty() {
-        "# REFERENCES (8sync — curated external knowledge)\n\n\
+        "# REFERENCES (ckit — curated external knowledge)\n\n\
          > Saved from the dashboard Knowledge browser (`sindresorhus/awesome`).\n\
          > High-signal links the AI can consult for this project.\n"
             .to_string()

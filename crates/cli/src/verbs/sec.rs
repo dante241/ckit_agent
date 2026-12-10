@@ -1,12 +1,12 @@
-// `8sync sec` — unified VPN (Cloudflare WARP) + firewall (ufw) toggle.
+// `ckit sec` — unified VPN (Cloudflare WARP) + firewall (ufw) toggle.
 //
-//   8sync sec               status both
-//   8sync sec on            connect WARP + enable ufw
-//   8sync sec off           disconnect WARP + disable ufw
-//   8sync sec toggle        flip both based on current state
-//   8sync sec warp on|off|status
-//   8sync sec ufw  on|off|status
-//   8sync sec status        same as no-arg
+//   ckit sec               status both
+//   ckit sec on            connect WARP + enable ufw
+//   ckit sec off           disconnect WARP + disable ufw
+//   ckit sec toggle        flip both based on current state
+//   ckit sec warp on|off|status
+//   ckit sec ufw  on|off|status
+//   ckit sec status        same as no-arg
 
 use anyhow::Result;
 use clap::Args as ClapArgs;
@@ -18,12 +18,12 @@ use crate::{platform, ui};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync sec                  show status of WARP + ufw
-          8sync sec on               connect WARP + enable ufw
-          8sync sec off              disconnect WARP + disable ufw
-          8sync sec toggle           flip both
-          8sync sec warp on          only WARP on
-          8sync sec ufw off          only ufw off
+          ckit sec                  show status of WARP + ufw
+          ckit sec on               connect WARP + enable ufw
+          ckit sec off              disconnect WARP + disable ufw
+          ckit sec toggle           flip both
+          ckit sec warp on          only WARP on
+          ckit sec ufw off          only ufw off
     "}
 )]
 pub struct Args {
@@ -55,14 +55,14 @@ pub fn run(a: Args) -> Result<()> {
             Some(x) => { ui::warn(&format!("unknown sub: ufw {}", x)); Ok(()) }
         },
         Some(other) => {
-            ui::warn(&format!("unknown action `{}` — try `8sync sec -h`", other));
+            ui::warn(&format!("unknown action `{}` — try `ckit sec -h`", other));
             Ok(())
         }
     }
 }
 
 pub fn status() {
-    ui::header("8sync sec");
+    ui::header("ckit sec");
     print_ufw();
     print_warp();
 }
@@ -125,7 +125,7 @@ fn warp_connected() -> bool {
 
 fn print_warp() {
     if !warp_present() {
-        ui::skip("warp", "not installed (8sync setup --profile warp)");
+        ui::skip("warp", "not installed (ckit setup --profile warp)");
         return;
     }
     let s = warp_status_str();
@@ -149,7 +149,7 @@ fn warp_off() {
 }
 
 fn toggle() {
-    ui::header("8sync sec toggle");
+    ui::header("ckit sec toggle");
     if ufw_active() { ufw_off(); } else { ufw_on(); }
     if warp_connected() { warp_off(); } else { warp_on(); }
 }

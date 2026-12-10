@@ -1,4 +1,4 @@
-# ~/.config/8sync/skills.toml — skill registry (managed by 8sync skill)
+# ~/.config/ckit/skills.toml — skill registry (managed by ckit skill)
 [karpathy]
 src  = "builtin:karpathy"
 when = "always"
@@ -7,8 +7,8 @@ when = "always"
 src  = "builtin:image-routing"
 when = "always"
 
-[8sync-cli]
-src  = "builtin:8sync-cli"
+[ckit-cli]
+src  = "builtin:ckit-cli"
 when = "always"
 
 [codegraph]

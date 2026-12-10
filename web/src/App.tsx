@@ -632,7 +632,7 @@ function EnginesPage() {
   );
 }
 
-// ── Live /auto engine run (real .cache/8sync/engine/state.json, not demo) ──
+// ── Live /auto engine run (real .cache/ckit/engine/state.json, not demo) ──
 function EngineRunBoard() {
   const { data } = useQuery({ queryKey: ["engine-run"], queryFn: api.engine, refetchInterval: 4000 });
   if (!data) return null;
@@ -640,7 +640,7 @@ function EngineRunBoard() {
     return (
       <div className="card" style={{ marginBottom: 16 }}>
         <div className="tile-head"><strong>/auto engine</strong><span className="tag warn">idle</span></div>
-        <p className="tile-hint">No active run. Start one in omp with <code>/auto &lt;goal&gt;</code>; this board mirrors the real <code>.cache/8sync/engine/state.json</code>.</p>
+        <p className="tile-hint">No active run. Start one in omp with <code>/auto &lt;goal&gt;</code>; this board mirrors the real <code>.cache/ckit/engine/state.json</code>.</p>
       </div>
     );
   }

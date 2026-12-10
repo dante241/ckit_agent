@@ -32,13 +32,13 @@ Mỗi skill = 1 directory (Agent Skills open standard) có `SKILL.md` (frontmatt
 
 ## 1. Repo này là gì
 
-`su-code` = source của binary **`8sync`** — coding harness CLI cho:
+`su-code` = source của binary **`ckit`** — coding harness CLI cho:
 - **CachyOS / Arch Linux** (target chính, hỗ trợ Manjaro/EndeavourOS)
 - **Kitty terminal** (cần `allow_remote_control yes`)
 - **Helix editor** (`hx` hoặc `helix`)
 - **omp** (oh-my-pi.sh) — AI engine, `~/.bun/bin/omp`
 
-Stack: **Rust** (single workspace, 1 binary `8sync` ≈ 3.8 MB stripped — gồm 15 bundled skill, nặng nhất là `impeccable` ~2 MB scripts/reference).
+Stack: **Rust** (single workspace, 1 binary `ckit` ≈ 3.8 MB stripped — gồm 15 bundled skill, nặng nhất là `impeccable` ~2 MB scripts/reference).
 
 ---
 
@@ -56,18 +56,18 @@ bash scripts/bootstrap.sh        # cài rustup (nếu thiếu) + build + install
 
 Sau đó:
 ```bash
-8sync setup                      # AI core thuần (omp + codegraph + MCP/skills + gh + PATH) + hỏi y/N từng profile (kitty/helix, dev-stack… đều opt-in)
+ckit setup                      # AI core thuần (omp + codegraph + MCP/skills + gh + PATH) + hỏi y/N từng profile (kitty/helix, dev-stack… đều opt-in)
 # hoặc:
-8sync setup --yall               # cài full harness + ALL profiles, không hỏi
-8sync setup --no-profile         # chỉ harness (không hỏi profile)
-8sync setup --profile alexdev    # apply bundle cá nhân hóa của alexdev
+ckit setup --yall               # cài full harness + ALL profiles, không hỏi
+ckit setup --no-profile         # chỉ harness (không hỏi profile)
+ckit setup --profile alexdev    # apply bundle cá nhân hóa của alexdev
 
 # omp được cài tự động bởi setup; cấu hình API key theo hướng dẫn omp
-8sync doctor                     # verify
+ckit doctor                     # verify
 ```
 
 **Quy tắc an toàn**:
-- `8sync setup --dry-run` xem trước không thay đổi gì.
+- `ckit setup --dry-run` xem trước không thay đổi gì.
 - Mọi `pacman -S` / AUR install đều **transactional**: snapshot pkg mới trước khi install, nếu fail sẽ `pacman -Rns` rủi ro những pkg đã cài được trong batch đó (xem `pkg::pacman_install_safe` / `aur_install_safe`).
 - Re-run setup là idempotent: đã cài → skip.
 
@@ -77,8 +77,8 @@ Sau đó:
 
 ```bash
 cargo build --release            # cần Rust >= 1.85 (workspace lock 1.95 stable)
-./target/release/8sync --version
-# binary ở target/release/8sync
+./target/release/ckit --version
+# binary ở target/release/ckit
 ```
 
 Phụ thuộc Rust crates: `clap`, `anyhow`, `owo-colors`, `dirs`, `serde`, `toml`, `semver`, `which`, `indoc`, `rust-embed`, `serde_json`, `urlencoding`. **Không có `reqwest`** — HTTP qua `curl` shell-out để giữ binary nhỏ.
@@ -92,7 +92,7 @@ su-code/
 ├── Cargo.toml · rust-toolchain.toml · .cargo/config.toml    workspace + LTO=fat
 ├── README.md · AGENTS.md (file này) · LICENSE
 ├── scripts/bootstrap.sh                                     installer (rustup → cargo build → install)
-├── crates/cli/                                              binary `8sync`
+├── crates/cli/                                              binary `ckit`
 │   ├── Cargo.toml
 │   └── src/
 │       ├── main.rs                                          clap subcommand router
@@ -102,16 +102,16 @@ su-code/
 │       ├── assets.rs                                        embedded asset reader (rust-embed)
 │       └── verbs/                                           1 module mỗi verb
 │           ├── root.rs · flow.rs · setup.rs · doctor.rs · up.rs
-│           ├── here.rs (`8sync .` + sub: ls/to/new/rm/mv/wipe/kick)
+│           ├── here.rs (`ckit .` + sub: ls/to/new/rm/mv/wipe/kick)
 │           ├── ai.rs · end.rs · ship.rs · run.rs
 │           ├── profile.rs   (load/resolve/apply assets/profiles/*.toml + state)
 │           ├── sec.rs       (WARP VPN + ufw firewall toggle: on/off/status/toggle)
 │           ├── find.rs (rg+fzf+$EDITOR) · note.rs (su-code/NOTES.md)
 │           └── skill.rs · shot.rs · diff_img.rs · pdf_img.rs
 └── assets/                                                  bundled vào binary qua rust-embed
-    ├── configs/                                             helix config + theme + kitty/8sync.session + 8sync/{global,skills}.toml
+    ├── configs/                                             helix config + theme + kitty/ckit.session + ckit/{global,skills}.toml
     ├── profiles/                                            7 personal profile TOML (vietnamese, hw-cooling, hw-lianli, displaylink, apps-personal, warp, alexdev-bundle)
-    └── skills/                                              8 bundled (codegraph, karpathy, assp-skill, impeccable, taste-skill, 8sync-cli, image-routing, last30days) + 00-force-load.md
+    └── skills/                                              8 bundled (codegraph, karpathy, assp-skill, impeccable, taste-skill, ckit-cli, image-routing, last30days) + 00-force-load.md
 ```
 
 ---
@@ -121,32 +121,32 @@ su-code/
 ### Vibe loop (daily, dùng liên tục)
 | Verb | Mô tả |
 |---|---|
-| `8sync .` [name] | Seed agents/* + **resume** phiên omp gần nhất (`omp --continue`). Kèm `name` → mở lại đúng phiên đã lưu (`omp --resume <file>`); tên lạ → cảnh báo + `--continue` |
-| `8sync new` [name] | Seed agents/* + chạy **phiên MỚI** (`omp` không `--continue`) trong **default session dir** → cũng hiện trong `/resume` của omp. Kèm `name` → ckit nhớ file phiên (`~/.cache/ckit/named-sessions.json`), mở lại bằng `8sync . <name>`. omp không có flag đặt title → `name` chỉ là nhãn phía ckit |
-| `8sync ai [prompt]` | AI session (resume hoặc one-shot, wrap omp) |
-| `8sync find <kw>` | rg/fd + fzf preview → mở bằng `$EDITOR` (fallback hx/helix/vi) tại `file:line` |
-| `8sync note "msg" [-t tag]` | Append `su-code/NOTES.md` |
-| `8sync run [dev\|build\|test\|fmt\|lint]` | Project command theo recipe |
-| `8sync ship "msg"` | `git add -A && commit && push && gh pr create` |
+| `ckit .` [name] | Seed agents/* + **resume** phiên omp gần nhất (`omp --continue`). Kèm `name` → mở lại đúng phiên đã lưu (`omp --resume <file>`); tên lạ → cảnh báo + `--continue` |
+| `ckit new` [name] | Seed agents/* + chạy **phiên MỚI** (`omp` không `--continue`) trong **default session dir** → cũng hiện trong `/resume` của omp. Kèm `name` → ckit nhớ file phiên (`~/.cache/ckit/named-sessions.json`), mở lại bằng `ckit . <name>`. omp không có flag đặt title → `name` chỉ là nhãn phía ckit |
+| `ckit ai [prompt]` | AI session (resume hoặc one-shot, wrap omp) |
+| `ckit find <kw>` | rg/fd + fzf preview → mở bằng `$EDITOR` (fallback hx/helix/vi) tại `file:line` |
+| `ckit note "msg" [-t tag]` | Append `su-code/NOTES.md` |
+| `ckit run [dev\|build\|test\|fmt\|lint]` | Project command theo recipe |
+| `ckit ship "msg"` | `git add -A && commit && push && gh pr create` |
 
 ### Session mgmt (sub của `.`)
-`8sync . ls` / `to <n>` / `new <n> [cmd]` / `rm <n>` / `wipe` / `kick`
+`ckit . ls` / `to <n>` / `new <n> [cmd]` / `rm <n>` / `wipe` / `kick`
 
 ### Security (VPN + Firewall)
 | Verb | Mô tả |
 |---|---|
-| `8sync sec` | Status WARP + ufw |
-| `8sync sec on \| off \| toggle` | Bật/tắt/flip cả 2 |
-| `8sync sec warp [on\|off\|status]` | Chỉ điều khiển WARP |
-| `8sync sec ufw [on\|off\|status]` | Chỉ điều khiển ufw |
+| `ckit sec` | Status WARP + ufw |
+| `ckit sec on \| off \| toggle` | Bật/tắt/flip cả 2 |
+| `ckit sec warp [on\|off\|status]` | Chỉ điều khiển WARP |
+| `ckit sec ufw [on\|off\|status]` | Chỉ điều khiển ufw |
 
 ### Bluetooth (bluez)
 | Verb | Mô tả |
 |---|---|
-| `8sync bt` | Status: rfkill / service / controller power / paired |
-| `8sync bt on \| off` | Unblock + enable + power on / power off + stop |
-| `8sync bt fix` | Troubleshoot adapter chết (rfkill, reload btusb, restart, power on, AutoEnable) |
-| `8sync bt restart` | Restart bluetooth.service + power on |
+| `ckit bt` | Status: rfkill / service / controller power / paired |
+| `ckit bt on \| off` | Unblock + enable + power on / power off + stop |
+| `ckit bt fix` | Troubleshoot adapter chết (rfkill, reload btusb, restart, power on, AutoEnable) |
+| `ckit bt restart` | Restart bluetooth.service + power on |
 
 ### Clean / Optimize
 | Verb | Mô tả |
@@ -163,28 +163,28 @@ su-code/
 ### Lifecycle
 | Verb | Mô tả |
 |---|---|
-| `8sync setup` | Stage A = **AI core thuần** (omp · codegraph · MCP/skills · gh · PATH bootstrap) + Stage B (curated y/N: dev-stack, nvidia, bluetooth, warp, **terminal**). Không cài kitty/helix/wallpaper mặc định |
-| `8sync setup --community` | Auto-yes — Stage A + dev-stack + bluetooth (KHÔNG include warp) |
-| `8sync setup --no-profile` | Chỉ harness, không hỏi profile |
-| `8sync setup --profile <name>` | Apply 1 profile cụ thể non-interactive (cả community + personal) |
-| `8sync setup --dry-run` | Preview, không thay đổi gì |
-| `8sync setup profile list\|show\|apply <name>` | Quản lý profile sau khi setup (tag community/personal) |
-| `8sync up` | Self-update binary + omp (KHÔNG chạy `pacman -Syu` — user tự lo) |
-| `8sync doctor` | Health check (HyDE detect, kitty remote, gh hard-check, sec status, profiles applied) |
-| `8sync flow` | Workflow help theo thứ tự dùng |
-| `8sync help` | Cheatsheet |
+| `ckit setup` | Stage A = **AI core thuần** (omp · codegraph · MCP/skills · gh · PATH bootstrap) + Stage B (curated y/N: dev-stack, nvidia, bluetooth, warp, **terminal**). Không cài kitty/helix/wallpaper mặc định |
+| `ckit setup --community` | Auto-yes — Stage A + dev-stack + bluetooth (KHÔNG include warp) |
+| `ckit setup --no-profile` | Chỉ harness, không hỏi profile |
+| `ckit setup --profile <name>` | Apply 1 profile cụ thể non-interactive (cả community + personal) |
+| `ckit setup --dry-run` | Preview, không thay đổi gì |
+| `ckit setup profile list\|show\|apply <name>` | Quản lý profile sau khi setup (tag community/personal) |
+| `ckit up` | Self-update binary + omp (KHÔNG chạy `pacman -Syu` — user tự lo) |
+| `ckit doctor` | Health check (HyDE detect, kitty remote, gh hard-check, sec status, profiles applied) |
+| `ckit flow` | Workflow help theo thứ tự dùng |
+| `ckit help` | Cheatsheet |
 
 ### AI tooling
 | Verb | Mô tả |
 |---|---|
-| `8sync harness [init\|up\|help]` | **bare `8sync harness`** = ONE idempotent command: deploy/update skill + mirror (additive, KHÔNG đè skill đã sửa) + inject + seed memory + consolidate + codegraph index. **init**: full bootstrap (progress UI) + **managed `.gitignore`** (ignore `.codegraph/`/`.cache/`/`.env*`, keep `su-code/`+`su-code/skills/`) + **gitleaks pre-commit hook**; `--force` re-mirror đè hết. **up**: light refresh (`--pull` re-pull skill; `--commit` git-commit memory — gitleaks scan trước, abort nếu rò secret; `--loop`/`--timer` chạy nền; tự consolidate `## Learnings` >200 dòng → `su-code/archive/`). **help**: cheatsheet |
-| `8sync harness global [--sweep [DIR]]` | Apply rule omp **TOÀN CỤC** (mọi project dùng omp, không cần chạy per-project): `~/.omp/skills` + `00-force-load.md` + `APPEND_SYSTEM.md` (append vào MỌI system prompt) + MCP (codegraph/cbm/headroom/serena) + hooks + capabilities — CWD-independent, không đụng project hiện tại. Kèm token-optimizer default cho Anthropic: compaction 50% (chỉ khi chưa set), headroom compress, APPEND_SYSTEM ghi byte-stable → prompt-cache hit. `--sweep [DIR]` (default `~/Projects`): stamp per-project layer (mirror skills + inject AGENTS.md + seed memory + gitleaks hook) vào MỌI **omp project** dưới DIR — chỉ repo có `su-code/` hoặc `AGENTS.md`/`CLAUDE.md`, repo không dùng omp skip + report (onboard: `cd <repo> && 8sync harness`); codegraph index vẫn per-project. `--pull` re-pull registered skills |
-| `8sync harness toolstats` | SQLite tracker (`.cache/8sync/toolstats.db`, gitignored) đọc omp session JSONL → tỉ lệ **optimizer** (codegraph/cbm/serena/headroom) vs **fallback** (grep/read/search/find/glob) + fail per tool. Nắm bắt lịch sử call, phát hiện STEP-0 không được dùng. Idempotent (re-run chỉ thêm call mới) |
-| `8sync skill [add <spec>\|gen \|list\|update]` | Quản lý skill: `add` clone GitHub (collection-aware) / `builtin:<name>` / **`<url>@<ref>` để pin commit/tag** (ghi `rev` vào `skills.toml` = lockfile, reproducible); `update [name]` re-pull theo `src` (git dedup theo URL, honor `rev` pin); `gen` fuse N skill |
-| `8sync feature [new\|switch\|status\|list\|run]` | Feature lớn nhiều phase (`agents/planning/<slug>/`, skill `feature` + lệnh `/feature`). `new/switch/status/list` thao tác file tất định. **`run`** = vòng phase không người trông: mỗi bước là 1 process `omp -p` mới (`plan --auto` → `go --auto` → `ship --auto`, bỏ bước đã xong theo STATE; overlay `approvalMode: yolo`), chỉ sang phase kế khi `phase_gate.py` ra `DONE` và `active_phase` đã đổi; cần tree sạch, chạy trên nhánh hiện tại (`--branch` → nhánh mới `<slug>-run-<stamp>`), không push, `caffeinate` trên macOS, `--until HH:MM` / `--to M<n>` / `--step-timeout MIN` / `--dry-run`; báo cáo `agents/planning/<slug>/RUN-REPORT.md`, log `.cache/ckit/feature-run/<stamp>/`. Trong session: `/feature --all` |
-| `8sync shot <url\|file>` | Render web/file → PNG (cho image-routing) |
-| `8sync diff-img [ref]` | Git diff → PNG |
-| `8sync pdf-img <file>` | PDF page → PNG |
+| `ckit harness [init\|up\|help]` | **bare `ckit harness`** = ONE idempotent command: deploy/update skill + mirror (additive, KHÔNG đè skill đã sửa) + inject + seed memory + consolidate + codegraph index. **init**: full bootstrap (progress UI) + **managed `.gitignore`** (ignore `.codegraph/`/`.cache/`/`.env*`, keep `su-code/`+`su-code/skills/`) + **gitleaks pre-commit hook**; `--force` re-mirror đè hết. **up**: light refresh (`--pull` re-pull skill; `--commit` git-commit memory — gitleaks scan trước, abort nếu rò secret; `--loop`/`--timer` chạy nền; tự consolidate `## Learnings` >200 dòng → `su-code/archive/`). **help**: cheatsheet |
+| `ckit harness global [--sweep [DIR]]` | Apply rule omp **TOÀN CỤC** (mọi project dùng omp, không cần chạy per-project): `~/.omp/skills` + `00-force-load.md` + `APPEND_SYSTEM.md` (append vào MỌI system prompt) + MCP (codegraph/cbm/headroom/serena) + hooks + capabilities — CWD-independent, không đụng project hiện tại. Kèm token-optimizer default cho Anthropic: compaction 50% (chỉ khi chưa set), headroom compress, APPEND_SYSTEM ghi byte-stable → prompt-cache hit. `--sweep [DIR]` (default `~/Projects`): stamp per-project layer (mirror skills + inject AGENTS.md + seed memory + gitleaks hook) vào MỌI **omp project** dưới DIR — chỉ repo có `su-code/` hoặc `AGENTS.md`/`CLAUDE.md`, repo không dùng omp skip + report (onboard: `cd <repo> && ckit harness`); codegraph index vẫn per-project. `--pull` re-pull registered skills |
+| `ckit harness toolstats` | SQLite tracker (`.cache/ckit/toolstats.db`, gitignored) đọc omp session JSONL → tỉ lệ **optimizer** (codegraph/cbm/serena/headroom) vs **fallback** (grep/read/search/find/glob) + fail per tool. Nắm bắt lịch sử call, phát hiện STEP-0 không được dùng. Idempotent (re-run chỉ thêm call mới) |
+| `ckit skill [add <spec>\|gen \|list\|update]` | Quản lý skill: `add` clone GitHub (collection-aware) / `builtin:<name>` / **`<url>@<ref>` để pin commit/tag** (ghi `rev` vào `skills.toml` = lockfile, reproducible); `update [name]` re-pull theo `src` (git dedup theo URL, honor `rev` pin); `gen` fuse N skill |
+| `ckit feature [new\|switch\|status\|list\|run]` | Feature lớn nhiều phase (`agents/planning/<slug>/`, skill `feature` + lệnh `/feature`). `new/switch/status/list` thao tác file tất định. **`run`** = vòng phase không người trông: mỗi bước là 1 process `omp -p` mới (`plan --auto` → `go --auto` → `ship --auto`, bỏ bước đã xong theo STATE; overlay `approvalMode: yolo`), chỉ sang phase kế khi `phase_gate.py` ra `DONE` và `active_phase` đã đổi; cần tree sạch, chạy trên nhánh hiện tại (`--branch` → nhánh mới `<slug>-run-<stamp>`), không push, `caffeinate` trên macOS, `--until HH:MM` / `--to M<n>` / `--step-timeout MIN` / `--dry-run`; báo cáo `agents/planning/<slug>/RUN-REPORT.md`, log `.cache/ckit/feature-run/<stamp>/`. Trong session: `/feature --all` |
+| `ckit shot <url\|file>` | Render web/file → PNG (cho image-routing) |
+| `ckit diff-img [ref]` | Git diff → PNG |
+| `ckit pdf-img <file>` | PDF page → PNG |
 
 ---
 
@@ -202,9 +202,9 @@ su-code/
 | `warp` | `cloudflare-warp-bin` + enable warp-svc + config DoH/MASQUE/malware DNS | **yes** |
 | `alexdev` | bundle: extends cả 6 profile trên | yes (qua warp/lianli) |
 
-User có thể thay/thêm profile trong `~/.config/8sync/profiles/*.toml` (override built-in).
+User có thể thay/thêm profile trong `~/.config/ckit/profiles/*.toml` (override built-in).
 
-State luư ở `~/.config/8sync/profile.toml`:
+State luư ở `~/.config/ckit/profile.toml`:
 ```toml
 applied = ["vietnamese", "hardware-cooling", ...]
 last_setup = "epoch:..."
@@ -214,7 +214,7 @@ last_setup = "epoch:..."
 
 ## 6. Session memory (project-level)
 
-Khi user gõ `8sync .` trong project, `here.rs` seed:
+Khi user gõ `ckit .` trong project, `here.rs` seed:
 
 ```
 <repo>/
@@ -225,18 +225,18 @@ Khi user gõ `8sync .` trong project, `here.rs` seed:
     ├── DECISIONS.md       append-only: quyết định kiến trúc
     ├── PREFERENCES.md     append-only: user style
     ├── STATE.md           việc đang dở
-    └── NOTES.md           `8sync note` append vào đây
+    └── NOTES.md           `ckit note` append vào đây
 ```
 
 **`su-code/`** (visible folder, không phải `.gsd/` hidden) — cố ý đặt tên này để mọi AI tool đọc được qua `AGENTS.md` anchor.
 
-Session memory được `omp` tự quản (retain/recall/auto-compact). 8sync chỉ seed file khung — không capture nhân tạo. Quick notes vẫn ghi qua `8sync note`.
+Session memory được `omp` tự quản (retain/recall/auto-compact). ckit chỉ seed file khung — không capture nhân tạo. Quick notes vẫn ghi qua `ckit note`.
 
 ---
 
 ## 7. Skill system (force-load)
 
-Khi `8sync harness init` (hoặc `8sync setup`) chạy, **17 skill bundled** được deploy vào `~/.omp/skills/` theo [Agent Skills open standard](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview). 9 skill **always-on** đọc theo đúng thứ tự ưu tiên (codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing → locate-anything); phần còn lại on-demand; `encore-deploy` tech-gated; `social-growth` opt-in:
+Khi `ckit harness init` (hoặc `ckit setup`) chạy, **17 skill bundled** được deploy vào `~/.omp/skills/` theo [Agent Skills open standard](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/overview). 9 skill **always-on** đọc theo đúng thứ tự ưu tiên (codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing → locate-anything); phần còn lại on-demand; `encore-deploy` tech-gated; `social-growth` opt-in:
 
 | Skill | Trigger | Mô tả |
 |---|---|---|
@@ -246,34 +246,34 @@ Khi `8sync harness init` (hoặc `8sync setup`) chạy, **17 skill bundled** đ�
 |`assp-skill`|`always`|brand DNA 8 Sync Dev + ASSP validate-before-build (UI copy, landing/pricing, feature mới)|
 |`impeccable`|`always`|**design system CHUẨN — BẮT BUỘC cho mọi UI/design/redesign/audit**; có `scripts/` + `references/house/*` (frontend-agent-workflow + clouds-f orchestration + keyword routers)|
 |`taste-skill`|`always`|anti-slop frontend taste cho landing/portfolio/redesign|
-|`8sync-cli`|`always`|dạy AI ưu tiên verb 8sync hơn shell thô|
+|`ckit-cli`|`always`|dạy AI ưu tiên verb ckit hơn shell thô|
 |`image-routing`|`always`|chọn image vs text reads để tiết kiệm token|
-|`locate-anything`|`always`|visual grounding (NVIDIA LocateAnything-3B qua `8sync locate`) — box + click-center coords cho GUI/OCR/detection; non-commercial license|
+|`locate-anything`|`always`|visual grounding (NVIDIA LocateAnything-3B qua `ckit locate`) — box + click-center coords cho GUI/OCR/detection; non-commercial license|
 |`code-review-and-quality` · `senior-security` · `senior-frontend`|on-demand|review/quality/security/frontend chuyên sâu|
 |`full-flow`|on-demand|self-driving fix/dev/verify loop (Encore + Next)|
 |`encore-deploy`|tech-gated|deploy runbook — chỉ hiện khi project dùng Encore|
 |`last30days`|on-demand|research social recency (Reddit/X/YouTube/HN…)|
-|`social-growth`|opt-in|social/branding/leads — bật bằng `8sync skill add builtin:social-growth`|
+|`social-growth`|opt-in|social/branding/leads — bật bằng `ckit skill add builtin:social-growth`|
 
 **External skill packs** (best-effort, `harness init` tự clone vào `~/.omp/skills/`): [`ponytail`](https://github.com/DietrichGebert/ponytail) (full: audit/debt/review/help) + [`addyosmani/agent-skills`](https://github.com/addyosmani/agent-skills) (24 production-grade eng skills). Offline thì skip; bundled vẫn đủ mạnh.
 
 Master force-load file: `~/.omp/skills/00-force-load.md` — omp đọc đầu tiên mỗi session.
 
-**Project-local skills**: `8sync skill add <https://github.com/owner/repo>` clone vào **cả** `~/.omp/skills/<name>/` (global) **và** `<repo>/su-code/skills/<name>/` (per-project). Sau đó rewrite block giữa các sentinel `8sync:skills:begin` / `8sync:skills:end` trong `AGENTS.md` với mandatory language + description từ frontmatter — AI bắt buộc đọc trước khi sửa code.
+**Project-local skills**: `ckit skill add <https://github.com/owner/repo>` clone vào **cả** `~/.omp/skills/<name>/` (global) **và** `<repo>/su-code/skills/<name>/` (per-project). Sau đó rewrite block giữa các sentinel `ckit:skills:begin` / `ckit:skills:end` trong `AGENTS.md` với mandatory language + description từ frontmatter — AI bắt buộc đọc trước khi sửa code.
 
-Repo chưa theo spec (không có `SKILL.md`)? 8sync fallback: phát hiện `CLAUDE.md` / `README.md` / `AGENTS.md` và liệt kê file đó làm entrypoint kèm warning.
+Repo chưa theo spec (không có `SKILL.md`)? ckit fallback: phát hiện `CLAUDE.md` / `README.md` / `AGENTS.md` và liệt kê file đó làm entrypoint kèm warning.
 
 ---
 
 ## 8. Quy ước contribute
 
 - **Cite code**: `crates/cli/src/verbs/setup.rs:130` (single line), `crates/cli/src/models.rs:90-110` (range).
-- **Không thêm dep nặng**: tránh `reqwest`; `tokio`/`axum` CHỈ cho `8sync harness web` (gated, xem `Cargo.toml` note). Phần khác dùng shell-out (`curl`, `systemctl`) thay vì re-implement.
+- **Không thêm dep nặng**: tránh `reqwest`; `tokio`/`axum` CHỈ cho `ckit harness web` (gated, xem `Cargo.toml` note). Phần khác dùng shell-out (`curl`, `systemctl`) thay vì re-implement.
 - **Idempotent install**: mọi thao tác cài đặt trong `setup.rs`/`pkg.rs` phải an toàn khi chạy lần 2.
 - **Default KHÔNG ĐÈ (invariant cho mọi verb)**: file user-owned (`su-code/*.md`, `CHANGELOG.md`, `su-code/skills/`, `AGENTS.md` ngoài sentinel, hooks, config key user đã set) → chỉ seed-if-missing hoặc update trong sentinel-block; đè thật CHỈ qua flag rõ ràng (`--force`). File managed (bundled `~/.omp/skills`, `00-force-load.md`, `APPEND_SYSTEM.md`, extensions) → refresh byte-compare khi binary update; user custom thì sửa bản project.
-- **Smart-parse args**: 1 verb nhận nhiều dạng input (vd `8sync ai "..."` = prompt · `8sync ai --model glm "..."` = model override · `8sync find -f x` = filename mode · `8sync harness compaction 50` = set). Tránh subcommand sâu.
+- **Smart-parse args**: 1 verb nhận nhiều dạng input (vd `ckit ai "..."` = prompt · `ckit ai --model glm "..."` = model override · `ckit find -f x` = filename mode · `ckit harness compaction 50` = set). Tránh subcommand sâu.
 - **Verb count target**: giữ ≤ 22 verb flat (hiện ~19; look&feel delegate cho HyDE, kitty glass deploy qua `setup`).
-- **Binary size target**: < 4 MB stripped (tăng từ 2 MB khi bundle `impeccable` — skill frontend nặng ~2 MB). Skill mới chỉ bundle nếu thật sự always-on; còn lại để `8sync skill add`.
+- **Binary size target**: < 4 MB stripped (tăng từ 2 MB khi bundle `impeccable` — skill frontend nặng ~2 MB). Skill mới chỉ bundle nếu thật sự always-on; còn lại để `ckit skill add`.
 - **Help format**: mọi verb có `-h`/`--help` với `EXAMPLES` block (xem `setup.rs:7-15`).
 
 ---
@@ -282,14 +282,14 @@ Repo chưa theo spec (không có `SKILL.md`)? 8sync fallback: phát hiện `CLAU
 
 ```bash
 cargo build --release
-./target/release/8sync --version
-./target/release/8sync help
-./target/release/8sync flow
-./target/release/8sync doctor
-./target/release/8sync harness compaction           # view omp auto-compaction threshold
-./target/release/8sync ai --model glm -h            # adaptive model flag present
-./target/release/8sync . -h                         # sub-action help
-./target/release/8sync find --no-open --type rs "fn run"
+./target/release/ckit --version
+./target/release/ckit help
+./target/release/ckit flow
+./target/release/ckit doctor
+./target/release/ckit harness compaction           # view omp auto-compaction threshold
+./target/release/ckit ai --model glm -h            # adaptive model flag present
+./target/release/ckit . -h                         # sub-action help
+./target/release/ckit find --no-open --type rs "fn run"
 ```
 
 Không có test suite chính thức (phase 1) — verify bằng smoke test trên.

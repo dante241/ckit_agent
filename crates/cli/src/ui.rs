@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock};
 
 /// Global tee target. When set (via `set_log_file`), every `ui::*` call also
 /// writes a stripped (ANSI-free) line into the file. Used by `--yall` mode in
-/// `8sync setup` to produce a track-able install log.
+/// `ckit setup` to produce a track-able install log.
 static LOG_FILE: OnceLock<Mutex<Option<File>>> = OnceLock::new();
 
 /// Open `path` for append; route all subsequent ui::* messages there too.

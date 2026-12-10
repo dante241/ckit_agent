@@ -1,4 +1,4 @@
-# ~/.config/8sync/models.toml — which omp model `8sync ai` / `8sync .` / Board use.
+# ~/.config/ckit/models.toml — which omp model `ckit ai` / `ckit .` / Board use.
 #
 # Models live in omp: the team ai-gateway's models (cloudgo-cc / cloudgo-cx)
 # and omp's `modelRoles` in ~/.omp/agent/config.yml (default · plan · slow ·
@@ -9,18 +9,18 @@
 # Avoid bare short names ("opus", "glm"): omp may match them to a built-in
 # provider this machine has no key for.
 #
-# 8sync classifies each `8sync ai "<prompt>"` into a task class ([tasks]) and
+# ckit classifies each `ckit ai "<prompt>"` into a task class ([tasks]) and
 # passes that model as --model. [roles] are passed as --plan / --smol / --slow
 # and override omp's modelRoles for that launch; empty keeps omp's own.
 #
-# Edit freely (or via `8sync harness model <key> <value>`).
-# Override one call:  8sync ai --model @slow "review this PR"
+# Edit freely (or via `ckit harness model <key> <value>`).
+# Override one call:  ckit ai --model @slow "review this PR"
 
 # advisor = passive per-turn reviewer that checks each turn against the rules
 # (code-intel first, correct tool names, open SKILL.md) and injects corrective
-# notes. ON by default via `8sync ai` / `8sync .` (skipped for trivial prompts
+# notes. ON by default via `ckit ai` / `ckit .` (skipped for trivial prompts
 # to stay token-optimal). Costs a small per-turn review; set false to disable
-# globally, or `8sync ai --no-advisor` for one run.
+# globally, or `ckit ai --no-advisor` for one run.
 advisor = true
 
 [roles]

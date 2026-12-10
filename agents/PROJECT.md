@@ -1,3 +1,3 @@
-# PROJECT (8sync managed — append-only)
+# PROJECT (ckit managed — append-only)
 
 _empty_

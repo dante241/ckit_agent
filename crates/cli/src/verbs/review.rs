@@ -1,8 +1,8 @@
-//! `8sync review` — automated PR/MR code review, the way Claude Code reviews
+//! `ckit review` — automated PR/MR code review, the way Claude Code reviews
 //! GitHub PRs: fetch the PR/MR, let omp review its diff read-only, then post one
 //! summary comment (edited in place on every new push) plus inline comments for
 //! blocking findings. Runs in CI (GitHub Actions / GitLab CI templates via
-//! `8sync review init`) or locally. GitHub through `gh`, GitLab through `glab`.
+//! `ckit review init`) or locally. GitHub through `gh`, GitLab through `glab`.
 //!
 //! Safety: the diff and PR text are untrusted. omp runs in a dedicated profile
 //! (`~/.omp/profiles/ckit-review`: no MCP servers, no xd:// devices, no memory,
@@ -34,11 +34,11 @@ const MAX_BODY: usize = 60_000;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync review 42                 review PR/MR 42, print the result (posts nothing)
-      8sync review 42 --post          review and post: summary comment + inline comments
-      8sync review --post             in CI: the PR/MR of the current job
-      8sync review 42 --model opus    pick the omp model
-      8sync review init               write the CI workflow (GitHub Actions or GitLab CI)
+      ckit review 42                 review PR/MR 42, print the result (posts nothing)
+      ckit review 42 --post          review and post: summary comment + inline comments
+      ckit review --post             in CI: the PR/MR of the current job
+      ckit review 42 --model opus    pick the omp model
+      ckit review init               write the CI workflow (GitHub Actions or GitLab CI)
 
     HOW IT WORKS
       · GitHub via `gh`, GitLab via `glab` (host from CI env, else from `origin`).
@@ -161,7 +161,7 @@ pub fn run(a: Args) -> Result<()> {
         None => ci_number(host)?,
     };
     let pr = fetch_pr(&root, host, number)?;
-    ui::header(&format!("8sync review — {} {}", pr_label(host, number), pr.title));
+    ui::header(&format!("ckit review — {} {}", pr_label(host, number), pr.title));
     if !a.force && pr.draft {
         ui::skip("review", "draft");
         return Ok(());
@@ -481,7 +481,7 @@ fn ci_number(host: Host) -> Result<u64> {
             .and_then(|v| v["pull_request"]["number"].as_u64()),
         Host::Gitlab => std::env::var("CI_MERGE_REQUEST_IID").ok().and_then(|s| s.parse().ok()),
     };
-    n.ok_or_else(|| anyhow!("no PR/MR number: pass one (`8sync review 42`) or run in a pull_request / merge_request pipeline"))
+    n.ok_or_else(|| anyhow!("no PR/MR number: pass one (`ckit review 42`) or run in a pull_request / merge_request pipeline"))
 }
 
 fn pr_label(host: Host, n: u64) -> String {
@@ -852,7 +852,7 @@ fn run_omp(ws: &Workspace, pr: &Pr, model: Option<&str>) -> Result<Review> {
         cmd.args(crate::models::model_args(m));
     }
     cmd.arg("-p").arg(prompt);
-    let mut child = cmd.spawn().context("omp not found — install it (`8sync setup`, or curl -fsSL https://omp.sh/install | sh)")?;
+    let mut child = cmd.spawn().context("omp not found — install it (`ckit setup`, or curl -fsSL https://omp.sh/install | sh)")?;
     let started = Instant::now();
     let status = loop {
         if let Some(st) = child.try_wait()? {

@@ -1,10 +1,10 @@
-//! `8sync bg` — manage the kitty `background_image` (wallpaper) at runtime.
+//! `ckit bg` — manage the kitty `background_image` (wallpaper) at runtime.
 //!
 //! View the current wallpaper inline (rendered via `kitten icat` — the kitty
 //! graphics protocol, same mechanism omp uses), browse a local collection with
 //! a live fzf image preview, and swap it live (rewrites the `background_image`
-//! line in 8sync.conf + SIGUSR1-reloads kitty — no restart). The choice is
-//! recorded in `~/.config/8sync/wallpaper` so `8sync setup` honors it.
+//! line in ckit.conf + SIGUSR1-reloads kitty — no restart). The choice is
+//! recorded in `~/.config/ckit/wallpaper` so `ckit setup` honors it.
 //!
 //! Kitty-only inline rendering (`kitten icat` needs a real kitty TTY). On other
 //! terminals the path is still printed; images just won't appear inline.
@@ -21,18 +21,18 @@ use crate::{env_detect::Env, ui};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync bg                  show the current wallpaper (rendered inline in kitty)
-          8sync bg get              print the current wallpaper path (scriptable)
-          8sync bg set ~/pic.jpg    set a wallpaper live (rewrites 8sync.conf + reloads kitty)
-          8sync bg set              no arg → interactive fzf picker over the collection (live preview)
-          8sync bg list             list the collection (fzf picker in kitty; plain paths otherwise)
-          8sync bg add <url>        download a wallpaper into the collection
-          8sync bg add ~/pic.jpg -s add AND set in one go
-          8sync bg search 'dark anime'  search wallhaven.cc (no API key) → fzf + live preview → set
+          ckit bg                  show the current wallpaper (rendered inline in kitty)
+          ckit bg get              print the current wallpaper path (scriptable)
+          ckit bg set ~/pic.jpg    set a wallpaper live (rewrites ckit.conf + reloads kitty)
+          ckit bg set              no arg → interactive fzf picker over the collection (live preview)
+          ckit bg list             list the collection (fzf picker in kitty; plain paths otherwise)
+          ckit bg add <url>        download a wallpaper into the collection
+          ckit bg add ~/pic.jpg -s add AND set in one go
+          ckit bg search 'dark anime'  search wallhaven.cc (no API key) → fzf + live preview → set
 
         WHERE WALLPAPERS LIVE
-          active  → recorded in ~/.config/8sync/wallpaper (path), baked into 8sync.conf
-          collection → ~/.config/8sync/wallpapers/  (populated via `8sync bg add`)
+          active  → recorded in ~/.config/ckit/wallpaper (path), baked into ckit.conf
+          collection → ~/.config/ckit/wallpapers/  (populated via `ckit bg add`)
 
         NOTES
           Inline rendering uses `kitten icat` (kitty graphics protocol) — works inside
@@ -65,7 +65,7 @@ pub fn run(a: Args) -> Result<()> {
         "add" => {
             let src = a.action.get(1).map(|s| s.as_str()).unwrap_or("");
             if src.is_empty() {
-                bail!("usage: 8sync bg add <url|file> [--set]");
+                bail!("usage: ckit bg add <url|file> [--set]");
             }
             let added = add(&env, src)?;
             if set_flag {
@@ -78,7 +78,7 @@ pub fn run(a: Args) -> Result<()> {
         "search" => {
             let query = a.action.get(1).map(|s| s.as_str()).unwrap_or("");
             if query.is_empty() {
-                bail!("usage: 8sync bg search <query>  (wallhaven.cc — no API key, SFW)");
+                bail!("usage: ckit bg search <query>  (wallhaven.cc — no API key, SFW)");
             }
             search(&env, query)
         }
@@ -103,7 +103,7 @@ fn record_path(env: &Env) -> PathBuf {
     crate::brand::config_dir(&env.home).join("wallpaper")
 }
 
-/// Parse the active wallpaper from the `background_image` line in 8sync.conf.
+/// Parse the active wallpaper from the `background_image` line in ckit.conf.
 pub(crate) fn current_bg(env: &Env) -> Option<PathBuf> {
     let conf = std::fs::read_to_string(conf_path(env)).ok()?;
     conf.lines().find_map(|l| {
@@ -124,7 +124,7 @@ fn show(env: &Env) -> Result<()> {
             ui::ok(&format!("current wallpaper: {}", p.display()));
             render_inline(&p);
         }
-        None => ui::warn("no wallpaper set (background_image not found in 8sync.conf)"),
+        None => ui::warn("no wallpaper set (background_image not found in ckit.conf)"),
     }
     Ok(())
 }
@@ -174,7 +174,7 @@ fn list(env: &Env) -> Result<()> {
     let files = collect(env);
     if files.is_empty() {
         ui::warn(&format!(
-            "collection empty: {}. Add some via `8sync bg add <url>`.",
+            "collection empty: {}. Add some via `ckit bg add <url>`.",
             collection_dir(env).display()
         ));
         return Ok(());
@@ -190,7 +190,7 @@ fn list(env: &Env) -> Result<()> {
         for (i, f) in files.iter().enumerate() {
             println!("  [{i}] {}", f.display());
         }
-        println!("\n  set one: 8sync bg set <path>");
+        println!("\n  set one: ckit bg set <path>");
     }
     Ok(())
 }
@@ -254,7 +254,7 @@ fn search(env: &Env, query: &str) -> Result<()> {
         return Ok(());
     }
 
-    let tmp = std::env::temp_dir().join(format!("8sync-bg-search-{}", std::process::id()));
+    let tmp = std::env::temp_dir().join(format!("ckit-bg-search-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp)?;
     let _guard = TmpGuard(tmp.clone()); // cleans the staged thumbs on return
@@ -305,7 +305,7 @@ fn search(env: &Env, query: &str) -> Result<()> {
                 page
             );
         }
-        println!("\n  pick interactively in kitty: 8sync bg search <query>  (fzf + live preview)");
+        println!("\n  pick interactively in kitty: ckit bg search <query>  (fzf + live preview)");
         return Ok(());
     }
 
@@ -385,13 +385,13 @@ fn collect(env: &Env) -> Vec<PathBuf> {
     files
 }
 
-/// Rewrite the `background_image <path>` line in 8sync.conf (inserts a block if
+/// Rewrite the `background_image <path>` line in ckit.conf (inserts a block if
 /// the file has no wallpaper line). Leaves every other directive untouched.
 fn rewrite_bg_line(env: &Env, new: &Path) -> Result<()> {
     let path = conf_path(env);
     let body = std::fs::read_to_string(&path).with_context(|| {
         format!(
-            "8sync.conf not found at {} — run `8sync setup --profile terminal` first",
+            "ckit.conf not found at {} — run `ckit setup --profile terminal` first",
             path.display()
         )
     })?;
@@ -459,7 +459,7 @@ fn pick_from(files: &[PathBuf]) -> Result<Option<PathBuf>> {
         .stdout(Stdio::piped())
         .stderr(Stdio::inherit())
         .spawn()
-        .context("fzf not found — install it, or use `8sync bg set <path>`")?;
+        .context("fzf not found — install it, or use `ckit bg set <path>`")?;
     if let Some(mut stdin) = child.stdin.take() {
         let _ = stdin.write_all(list.as_bytes());
     }

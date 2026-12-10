@@ -150,7 +150,7 @@ description: {q}\n\
 source: {source_url}\n\
 ---\n\
 \n\
-> Skill synthesised from `{source_url}/README.md` by `8sync skill add`.\n\
+> Skill synthesised from `{source_url}/README.md` by `ckit skill add`.\n\
 > Install / setup / usage commands are in the body below (verbatim README).\n\
 > When this skill applies (see description above), follow the commands here.\n\
 \n\

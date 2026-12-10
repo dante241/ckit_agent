@@ -8,18 +8,18 @@ use crate::ui;
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync ai                                  resume the last omp chat in this project (omp --continue)
-          8sync ai \"explain this codebase\"          one-shot prompt — omp replies, you continue
-          8sync ai \"add a login form with email + password validation\"
-          8sync ai \"refactor src/auth.rs into smaller files\"
-          8sync ai \"why does the build fail on macOS?\"
-          8sync ai --model glm \"plan the refactor\"   override the auto-picked model for one prompt
+          ckit ai                                  resume the last omp chat in this project (omp --continue)
+          ckit ai \"explain this codebase\"          one-shot prompt — omp replies, you continue
+          ckit ai \"add a login form with email + password validation\"
+          ckit ai \"refactor src/auth.rs into smaller files\"
+          ckit ai \"why does the build fail on macOS?\"
+          ckit ai --model glm \"plan the refactor\"   override the auto-picked model for one prompt
 
         NOTES
           · omp auto-loads project context from AGENTS.md + agents/* (memory) + ~/.omp/skills/ (skills).
-          · run inside the project root after `8sync .` for best results.
+          · run inside the project root after `ckit .` for best results.
           · pass the prompt as ONE quoted argument so the shell doesn't split it.
-          · advisor (per-turn rule/tool reviewer) is ON by default; add --no-advisor to disable for one run, or `8sync harness model advisor off` to disable for good (top-level advisor = false in ~/.config/8sync/models.toml).
+          · advisor (per-turn rule/tool reviewer) is ON by default; add --no-advisor to disable for one run, or `ckit harness model advisor off` to disable for good (top-level advisor = false in ~/.config/ckit/models.toml).
     "}
 )]
 pub struct Args {
@@ -40,7 +40,7 @@ pub fn run(a: Args) -> Result<()> {
     let trimmed = arg_joined.trim();
 
     if which::which("omp").is_err() {
-        ui::err("omp not installed. Run `8sync setup` first.");
+        ui::err("omp not installed. Run `ckit setup` first.");
         return Ok(());
     }
 

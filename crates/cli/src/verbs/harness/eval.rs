@@ -1,4 +1,4 @@
-//! `8sync harness eval` — quality probe for the engineering loop. Runs a fixed
+//! `ckit harness eval` — quality probe for the engineering loop. Runs a fixed
 //! task-suite through omp non-interactively, scores each task with a
 //! deterministic self-check, and writes a JSON scorecard (+ optional baseline
 //! diff). Model + network, non-deterministic — a periodic quality SIGNAL, not a
@@ -132,7 +132,7 @@ fn pct(passed: usize, total: usize) -> usize {
 }
 
 pub(crate) fn harness_eval(env: &env_detect::Env, baseline: bool, runs: u32) -> Result<()> {
-    ui::header("8sync harness eval — loop quality probe");
+    ui::header("ckit harness eval — loop quality probe");
     if which::which("omp").is_err() {
         ui::warn("omp not found — eval needs omp on PATH");
         return Ok(());
@@ -218,7 +218,7 @@ pub(crate) fn harness_eval(env: &env_detect::Env, baseline: bool, runs: u32) -> 
     Ok(())
 }
 
-/// `8sync harness eval --project` — agent-team READINESS scorecard for the
+/// `ckit harness eval --project` — agent-team READINESS scorecard for the
 /// current repo: per-role capability coverage (%), computed from real checks
 /// (engines on PATH, skills present, memory spine, stack signals). This is
 /// "what is the team equipped with HERE", NOT output quality — that is the
@@ -280,9 +280,9 @@ pub(crate) fn eval_project_data(home: &std::path::Path) -> Option<EvalData> {
     Some(EvalData { overall, total: tn, present: tp, roles: roles_out })
 }
 
-/// `8sync harness eval --project` — print the readiness scorecard (CLI view).
+/// `ckit harness eval --project` — print the readiness scorecard (CLI view).
 pub(crate) fn harness_eval_project(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync harness eval --project — agent-team readiness scorecard");
+    ui::header("ckit harness eval --project — agent-team readiness scorecard");
     let Some(data) = eval_project_data(&env.home) else {
         ui::warn("not inside a project — cd into a repo first");
         return Ok(());
@@ -295,6 +295,6 @@ pub(crate) fn harness_eval_project(env: &env_detect::Env) -> Result<()> {
     }
     println!();
     ui::info(&format!("OVERALL team readiness: {}%  ({}/{} capabilities present)", data.overall, data.present, data.total));
-    ui::info("close gaps (·): `8sync harness` (engines+skills) · enable Mnemopi · add a stack skill · seed agents/*");
+    ui::info("close gaps (·): `ckit harness` (engines+skills) · enable Mnemopi · add a stack skill · seed agents/*");
     Ok(())
 }

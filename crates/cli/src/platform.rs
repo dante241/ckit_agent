@@ -1,6 +1,6 @@
 //! Cross-platform OS abstraction.
 //!
-//! `8sync` began as a CachyOS/Arch-only harness; this module is the seam that
+//! `ckit` began as a CachyOS/Arch-only harness; this module is the seam that
 //! lets the AI-harness core run on macOS and Windows too. It answers three
 //! questions the rest of the CLI needs:
 //!   1. **Which OS are we on?** (`os()` — compile-time constant per target).
@@ -68,7 +68,7 @@ pub fn require_linux(verb: &str, why: &str) -> bool {
     if os() == Os::Linux {
         return true;
     }
-    ui::warn(&format!("`8sync {verb}` is Linux-only — {why}"));
+    ui::warn(&format!("`ckit {verb}` is Linux-only — {why}"));
     ui::info(&format!("(no-op on {})", os_name()));
     false
 }
@@ -122,10 +122,10 @@ pub fn install_core_pkg(label: &str, pacman: &str, brew: &str, winget: &str) -> 
 /// every `every` (`10m`/`1h`/`30s`/bare-seconds). Backed by systemd (Linux),
 /// launchd (macOS), or Scheduled Tasks (Windows).
 pub struct TimerSpec<'a> {
-    /// Bare identifier, e.g. `harness-up` → unit `8sync-harness-up`.
+    /// Bare identifier, e.g. `harness-up` → unit `ckit-harness-up`.
     pub name: &'a str,
     pub description: &'a str,
-    /// Args passed to the current `8sync` exe, e.g. `["harness", "up"]`.
+    /// Args passed to the current `ckit` exe, e.g. `["harness", "up"]`.
     pub exec_args: &'a [&'a str],
     /// Working directory for the run (project root for `harness up`).
     pub workdir: Option<&'a Path>,
@@ -156,6 +156,9 @@ pub fn parse_dur_secs(s: &str) -> u64 {
 /// Install (or, when `spec.every` is unused, refresh) the periodic timer.
 pub fn install_timer(spec: &TimerSpec) -> Result<()> {
     let exe = std::env::current_exe().context("current_exe")?;
+    // The earlier `8sync` binary named its timers `8sync-*`; drop that one so it
+    // does not keep running beside the new timer.
+    remove_timer_units("8sync", &spec.name)?;
     match os() {
         Os::Linux => install_timer_systemd(spec, &exe),
         Os::Macos => install_timer_launchd(spec, &exe),
@@ -167,33 +170,45 @@ pub fn install_timer(spec: &TimerSpec) -> Result<()> {
     }
 }
 
-/// Remove the periodic timer named `name` (idempotent, best-effort).
+/// Remove the periodic timer named `name` (idempotent, best-effort), including
+/// one left by the earlier `8sync` binary.
 pub fn remove_timer(name: &str) -> Result<()> {
+    remove_timer_units("ckit", name)?;
+    remove_timer_units("8sync", name)?;
+    ui::ok("timer removed");
+    Ok(())
+}
+
+/// Unregister and delete the `<ns>`-prefixed timer `name` on this OS.
+fn remove_timer_units(ns: &str, name: &str) -> Result<()> {
     match os() {
         Os::Linux => {
-            let unit = format!("8sync-{name}.timer");
             let dir = home()?.join(".config/systemd/user");
+            if !dir.join(format!("{ns}-{name}.timer")).exists() {
+                return Ok(());
+            }
             let _ = Command::new("systemctl")
-                .args(["--user", "disable", "--now", &unit])
-                .status();
-            let _ = std::fs::remove_file(dir.join(format!("8sync-{name}.service")));
-            let _ = std::fs::remove_file(dir.join(format!("8sync-{name}.timer")));
-            let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).status();
+                .args(["--user", "disable", "--now", &format!("{ns}-{name}.timer")])
+                .output();
+            let _ = std::fs::remove_file(dir.join(format!("{ns}-{name}.service")));
+            let _ = std::fs::remove_file(dir.join(format!("{ns}-{name}.timer")));
+            let _ = Command::new("systemctl").args(["--user", "daemon-reload"]).output();
         }
         Os::Macos => {
-            let label = format!("dev.8sync.{name}");
-            let plist = launch_agents_dir()?.join(format!("{label}.plist"));
-            let _ = Command::new("launchctl").args(["unload", "-w"]).arg(&plist).status();
+            let plist = launch_agents_dir()?.join(format!("dev.{ns}.{name}.plist"));
+            if !plist.exists() {
+                return Ok(());
+            }
+            let _ = Command::new("launchctl").args(["unload", "-w"]).arg(&plist).output();
             let _ = std::fs::remove_file(&plist);
         }
         Os::Windows => {
             let _ = Command::new("schtasks")
-                .args(["/Delete", "/TN", &format!("8sync\\{name}"), "/F"])
-                .status();
+                .args(["/Delete", "/TN", &format!("{ns}\\{name}"), "/F"])
+                .output();
         }
         Os::Other => {}
     }
-    ui::ok("timer removed");
     Ok(())
 }
 
@@ -208,9 +223,9 @@ fn launch_agents_dir() -> Result<PathBuf> {
 fn install_timer_systemd(spec: &TimerSpec, exe: &Path) -> Result<()> {
     let unit_dir = home()?.join(".config/systemd/user");
     std::fs::create_dir_all(&unit_dir)?;
-    let svc = unit_dir.join(format!("8sync-{}.service", spec.name));
-    let timer = unit_dir.join(format!("8sync-{}.timer", spec.name));
-    let unit = format!("8sync-{}.timer", spec.name);
+    let svc = unit_dir.join(format!("ckit-{}.service", spec.name));
+    let timer = unit_dir.join(format!("ckit-{}.timer", spec.name));
+    let unit = format!("ckit-{}.timer", spec.name);
 
     let exec = format!("{} {}", exe.display(), spec.exec_args.join(" "));
     let wd_line = match spec.workdir {
@@ -261,7 +276,7 @@ fn install_timer_systemd(spec: &TimerSpec, exe: &Path) -> Result<()> {
 fn install_timer_launchd(spec: &TimerSpec, exe: &Path) -> Result<()> {
     let dir = launch_agents_dir()?;
     std::fs::create_dir_all(&dir)?;
-    let label = format!("dev.8sync.{}", spec.name);
+    let label = format!("dev.ckit.{}", spec.name);
     let plist = dir.join(format!("{label}.plist"));
     let secs = parse_dur_secs(spec.every);
 
@@ -310,7 +325,7 @@ fn install_timer_launchd(spec: &TimerSpec, exe: &Path) -> Result<()> {
 }
 
 fn install_timer_schtasks(spec: &TimerSpec, exe: &Path) -> Result<()> {
-    let task = format!("8sync\\{}", spec.name);
+    let task = format!("ckit\\{}", spec.name);
     let mins = (parse_dur_secs(spec.every) / 60).max(1);
     let args = spec.exec_args.join(" ");
     // schtasks has no per-task working directory; wrap in `cmd /c cd … && exe`.

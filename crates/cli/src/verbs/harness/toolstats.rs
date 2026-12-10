@@ -1,4 +1,4 @@
-//! `8sync harness toolstats` — track omp tool-call usage for the current project
+//! `ckit harness toolstats` — track omp tool-call usage for the current project
 //! in SQLite, exposing the **optimizer** (codegraph / codebase-memory-mcp / serena /
 //! headroom) vs **fallback** (grep / read / search / find / glob) ratio + per-tool
 //! failures. The source of truth is omp's own session JSONL — what the agent
@@ -16,7 +16,7 @@ use std::path::Path;
 use crate::{env_detect, ui, verbs::skill::discover};
 
 pub(crate) fn harness_toolstats(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync harness toolstats");
+    ui::header("ckit harness toolstats");
     let root = discover::detect_current_project_root()
         .context("not inside a project — cd into your repo first")?;
     let sess_dir = match super::sessions::find_sessions_dir(&env.home, &root) {
@@ -260,7 +260,7 @@ fn report(conn: &Connection, root: &Path) -> Result<()> {
         ui::info("no code-lookup calls yet.");
     } else if opt == 0 {
         ui::warn("0% of code-lookups used the optimizer — every where-is/who-calls went through raw grep/search.");
-        ui::info("check `8sync doctor` (codegraph/cbm/serena reachable?). serena was fixed in 0.29.3 — re-measure after omp usage.");
+        ui::info("check `ckit doctor` (codegraph/cbm/serena reachable?). serena was fixed in 0.29.3 — re-measure after omp usage.");
     } else if lookup_pct < 50.0 {
         ui::warn(&format!("optimizer = {:.0}% of code-lookups — STEP-0 under-used; agent still defaults to raw search.", lookup_pct));
     } else {

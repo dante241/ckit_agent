@@ -6,7 +6,7 @@ visibility = "personal"
 pacman = []
 aur = []
 # `lianli-linux-git` only builds cleanly under yay (paru's review pipeline
-# trips on its post-install hooks). 8sync will bootstrap yay if absent even
+# trips on its post-install hooks). ckit will bootstrap yay if absent even
 # when paru is already present.
 aur_yay = ["lianli-linux-git"]
 

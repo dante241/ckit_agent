@@ -1,4 +1,4 @@
-//! `8sync harness up` — refresh the harness to the project's CURRENT state:
+//! `ckit harness up` — refresh the harness to the project's CURRENT state:
 //! re-inject AGENTS.md + sub-folder indexes, refresh the KNOWLEDGE breadcrumb,
 //! and re-index codegraph so the agent keeps learning as the project grows.
 //! `--loop <dur>` runs it in the foreground; `--timer <dur|off>` installs a
@@ -29,7 +29,7 @@ pub(crate) fn harness_up(
     }
     if let Some(dur) = loop_every {
         let secs = platform::parse_dur_secs(dur).max(60);
-        ui::header(&format!("8sync harness up --loop ({}s interval)", secs));
+        ui::header(&format!("ckit harness up --loop ({}s interval)", secs));
         ui::info("Ctrl-C to stop. Each pass re-injects rules + refreshes memory + re-indexes codegraph.");
         loop {
             let _ = refresh_once(env, pull, commit);
@@ -37,7 +37,7 @@ pub(crate) fn harness_up(
             std::thread::sleep(Duration::from_secs(secs));
         }
     }
-    ui::header("8sync harness up");
+    ui::header("ckit harness up");
     refresh_once(env, pull, commit)
 }
 
@@ -78,7 +78,7 @@ fn refresh_once(env: &env_detect::Env, pull: bool, commit: bool) -> Result<()> {
     Ok(())
 }
 
-/// `up --commit`: stage ONLY 8sync-managed memory artifacts (never the user's
+/// `up --commit`: stage ONLY ckit-managed memory artifacts (never the user's
 /// code) and commit them, so learnings persist to git in the same pass. No-op
 /// when nothing changed; best-effort — warns, never bails.
 fn commit_memory(root: &Path) {
@@ -142,7 +142,7 @@ fn commit_memory(root: &Path) {
     let committed = Command::new("git")
         .arg("-C")
         .arg(root)
-        .args(["commit", "-m", "chore(8sync): refresh agent memory + harness"])
+        .args(["commit", "-m", "chore(ckit): refresh agent memory + harness"])
         .status()
         .map(|s| s.success())
         .unwrap_or(false);
@@ -153,20 +153,20 @@ fn commit_memory(root: &Path) {
     }
 }
 
-/// Install/remove the periodic `8sync harness up` background job (systemd user
+/// Install/remove the periodic `ckit harness up` background job (systemd user
 /// timer on Linux, launchd LaunchAgent on macOS, Scheduled Task on Windows).
 /// Bounded to its own cgroup on Linux so a heavy codegraph/cbm re-index tick can't
 /// OOM the machine.
 fn manage_timer(spec: &str) -> Result<()> {
     if spec.eq_ignore_ascii_case("off") {
-        ui::header("8sync harness up --timer off");
+        ui::header("ckit harness up --timer off");
         return platform::remove_timer("harness-up");
     }
-    ui::header(&format!("8sync harness up --timer {}", spec));
+    ui::header(&format!("ckit harness up --timer {}", spec));
     let root = discover::detect_current_project_root()
         .context("`harness up --timer` must run inside a project (it sets WorkingDirectory)")?;
     let proj = root.file_name().and_then(|s| s.to_str()).unwrap_or("project").to_string();
-    let desc = format!("8sync harness up ({proj})");
+    let desc = format!("ckit harness up ({proj})");
     platform::install_timer(&platform::TimerSpec {
         name: "harness-up",
         description: &desc,

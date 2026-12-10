@@ -95,14 +95,14 @@ fn direct_code_file_count(dir: &Path) -> usize {
 fn subfolder_index_block(root: &Path) -> String {
     let names = always_on_names_in_order(root);
     let chain = if names.is_empty() {
-        "codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing → locate-anything".to_string()
+        "codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing → locate-anything".to_string()
     } else {
         names.join(" → ")
     };
     let root_agents = root.join("AGENTS.md");
     let block = format!(
         "{BEGIN}\n\
-## 🚨 8sync harness — sub-folder index\n\
+## 🚨 ckit harness — sub-folder index\n\
 \n\
 Bạn đang ở **sub-folder**. Rule + skill force-load đầy đủ KHÔNG lặp ở đây — đọc ROOT trước:\n\
 \n\
@@ -116,7 +116,7 @@ SKILL.md ở `<root>/.omp/skills/<name>/` hoặc `~/.omp/skills/<name>/`.\n\
 `karpathy` + `ponytail` = YAGNI, làm ít nhất, xoá > thêm · `assp` cho copy/offer hướng người dùng · \
 **`impeccable` = design system CHUẨN, BẮT BUỘC cho mọi UI/design/redesign/audit (kèm `references/house/*`)** + `taste` chống slop.\n\
 \n\
-**Quy tắc:** cite `path:line` · ưu tiên verb `8sync` hơn shell · sau mỗi thay đổi cập nhật `CHANGELOG.md` + `agents/KNOWLEDGE.md`.\n\
+**Quy tắc:** cite `path:line` · ưu tiên verb `ckit` hơn shell · sau mỗi thay đổi cập nhật `CHANGELOG.md` + `agents/KNOWLEDGE.md`.\n\
 {END}",
         root = root_agents.display(),
     );

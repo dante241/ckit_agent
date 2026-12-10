@@ -1,9 +1,9 @@
-//! `8sync locate <image> "<prompt>"` — fast open-vocabulary visual grounding via
+//! `ckit locate <image> "<prompt>"` — fast open-vocabulary visual grounding via
 //! NVIDIA LocateAnything-3B, run through mudler/locate-anything.cpp (an MIT ggml
 //! port with prebuilt GGUFs — no Python at inference time). Turns an image + a
 //! text description into labeled boxes, so the agent gets exact pixel coordinates
 //! (GUI element grounding → click points, OCR/text localization, object detection)
-//! instead of eyeballing a screenshot. Complements `8sync shot` and built-in vision tools.
+//! instead of eyeballing a screenshot. Complements `ckit shot` and built-in vision tools.
 //!
 //! Setup (`--setup`) clones + cmake-builds the CLI and downloads the q8_0 GGUF.
 //! The model is under NVIDIA's non-commercial / research license.
@@ -20,13 +20,13 @@ const MODEL_URL: &str =
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync locate --setup                       one-time: build locate-anything.cpp + fetch the GGUF (~6.3 GB)
-      8sync locate ui.png \"the Sign in button\"    grounding → box + click-center coordinates
-      8sync locate street.jpg \"person</c>car\"     multi-category (separate with </c>)
-      8sync locate ui.png \"submit button\" --annotated boxed.png   also draw the boxes
+      ckit locate --setup                       one-time: build locate-anything.cpp + fetch the GGUF (~6.3 GB)
+      ckit locate ui.png \"the Sign in button\"    grounding → box + click-center coordinates
+      ckit locate street.jpg \"person</c>car\"     multi-category (separate with </c>)
+      ckit locate ui.png \"submit button\" --annotated boxed.png   also draw the boxes
 
     PIPELINE
-      8sync shot http://localhost:3000 -o /tmp/ui.png && 8sync locate /tmp/ui.png \"the search field\"
+      ckit shot http://localhost:3000 -o /tmp/ui.png && ckit locate /tmp/ui.png \"the search field\"
 
     NOTE  Model: NVIDIA LocateAnything-3B — research / non-commercial use only.
 "})]
@@ -61,7 +61,7 @@ pub fn run(a: Args) -> Result<()> {
     let (image, prompt) = match (a.image.as_deref(), a.prompt.as_deref()) {
         (Some(i), Some(p)) => (i, p),
         (Some(_), None) => {
-            ui::warn("need a prompt: 8sync locate <image> \"<what to find>\"");
+            ui::warn("need a prompt: ckit locate <image> \"<what to find>\"");
             return Ok(());
         }
         _ => {
@@ -71,14 +71,14 @@ pub fn run(a: Args) -> Result<()> {
     };
 
     let cli = find_cli(&base)
-        .ok_or_else(|| anyhow!("locate-anything-cli not found — run: 8sync locate --setup"))?;
+        .ok_or_else(|| anyhow!("locate-anything-cli not found — run: ckit locate --setup"))?;
     let model = find_model(&base)
-        .ok_or_else(|| anyhow!("no LocateAnything GGUF — run: 8sync locate --setup"))?;
+        .ok_or_else(|| anyhow!("no LocateAnything GGUF — run: ckit locate --setup"))?;
     if !Path::new(image).exists() {
         bail!("image not found: {image}");
     }
 
-    let out_json = std::env::temp_dir().join("8sync-locate.json");
+    let out_json = std::env::temp_dir().join("ckit-locate.json");
     ui::info(&format!(
         "detecting `{prompt}` in {image} (LocateAnything-3B · ggml, no Python) …"
     ));
@@ -153,7 +153,7 @@ fn print_detections(raw: &str) {
 
 /// Clone + build locate-anything.cpp and download the q8_0 GGUF model.
 fn setup(base: &Path) -> Result<()> {
-    ui::header("8sync locate — set up LocateAnything-3B (ggml port)");
+    ui::header("ckit locate — set up LocateAnything-3B (ggml port)");
     ui::warn("Model license: NVIDIA LocateAnything-3B is research / non-commercial use only.");
     let src = base.join("src");
     let models = base.join("models");
@@ -202,7 +202,7 @@ fn setup(base: &Path) -> Result<()> {
         ui::step("downloading locate-anything-q8_0.gguf (~6.3 GB) from HuggingFace …");
         sh("curl", &["-fL", "--progress-bar", "-o", &gguf.to_string_lossy(), MODEL_URL])?;
     }
-    ui::ok("LocateAnything ready — 8sync locate <image> \"<what to find>\"");
+    ui::ok("LocateAnything ready — ckit locate <image> \"<what to find>\"");
     Ok(())
 }
 
@@ -260,10 +260,10 @@ fn run_in(dir: &Path, bin: &str, args: &[&str]) -> Result<()> {
 }
 
 fn usage() {
-    ui::header("8sync locate — visual grounding (LocateAnything-3B)");
-    println!("  setup : 8sync locate --setup");
-    println!("  find  : 8sync locate <image> \"<what to find>\" [--annotated out.png] [--mode hybrid|slow|fast]");
+    ui::header("ckit locate — visual grounding (LocateAnything-3B)");
+    println!("  setup : ckit locate --setup");
+    println!("  find  : ckit locate <image> \"<what to find>\" [--annotated out.png] [--mode hybrid|slow|fast]");
     println!();
     ui::info("Returns labeled boxes + click-center coords from an image (GUI grounding, OCR, detection).");
-    ui::info("Pipe with shot: 8sync shot <url> -o /tmp/ui.png && 8sync locate /tmp/ui.png \"the button\"");
+    ui::info("Pipe with shot: ckit shot <url> -o /tmp/ui.png && ckit locate /tmp/ui.png \"the button\"");
 }

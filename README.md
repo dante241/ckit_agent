@@ -103,7 +103,7 @@ Stage A (harness, always idempotent):
 - `pacman -S --needed helix lazygit abduco github-cli`
 - omp CLI via `curl -fsSL https://omp.sh/install | sh` (skipped if already present)
 - writes configs: `~/.config/helix/`, `~/.config/kitty/ckit.session`, `~/.config/ckit/{global,skills}.toml`
-- writes skills (37 bundled) to `~/.omp/skills/<name>/SKILL.md` + `00-force-load.md`. Always-on: codegraph, karpathy-guidelines, ponytail, assp-skill, impeccable, taste-skill, 8sync-cli, image-routing. On-demand: feature (large-scope GSD), code-review-and-quality, senior-security, senior-frontend, full-flow, last30days + 18 research skills (`social-growth` opt-in)
+- writes skills (37 bundled) to `~/.omp/skills/<name>/SKILL.md` + `00-force-load.md`. Always-on: codegraph, karpathy-guidelines, ponytail, assp-skill, impeccable, taste-skill, ckit-cli, image-routing. On-demand: feature (large-scope GSD), code-review-and-quality, senior-security, senior-frontend, full-flow, last30days + 18 research skills (`social-growth` opt-in)
 
 Stage B (community profiles, opt-in y/N per profile):
 
@@ -222,7 +222,7 @@ System packages (`pacman -Syu`) are **not** run automatically — you decide whe
 | `ckit skill update [name]` | Re-pull from `src` (git dedup by URL, honors `rev` pins) |
 | `ckit skill gen <id> <id>` | Fuse N local skills into 1 combined SKILL.md |
 
-**37 skills bundled** in the binary. Always-on (read in order): codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing. On-demand: feature (large-scope GSD) · code-review-and-quality · senior-security · senior-frontend · full-flow · last30days + 18 research skills (deep-research, literature-review, autoresearch, paper-writing…). `encore-deploy` is tech-gated; `social-growth` is opt-in. Idempotent: re-running `add` with the same URL → `git pull --ff-only`.
+**37 skills bundled** in the binary. Always-on (read in order): codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing. On-demand: feature (large-scope GSD) · code-review-and-quality · senior-security · senior-frontend · full-flow · last30days + 18 research skills (deep-research, literature-review, autoresearch, paper-writing…). `encore-deploy` is tech-gated; `social-growth` is opt-in. Idempotent: re-running `add` with the same URL → `git pull --ff-only`.
 
 
 ### Lifecycle
@@ -345,7 +345,7 @@ crates/cli/src/
 assets/                           embedded into the binary via rust-embed
 ├── configs/                      kitty.session, helix-config, fish-config, ckit/*.toml
 ├── presets/                      kitty preset themes
-├── skills/                       37 bundled (codegraph, karpathy, ponytail, assp, impeccable, taste, 8sync-cli, image-routing, feature, code-review, senior-security/frontend, full-flow, encore-deploy, last30days, 18 research skills, …)
+├── skills/                       37 bundled (codegraph, karpathy, ponytail, assp, impeccable, taste, ckit-cli, image-routing, feature, code-review, senior-security/frontend, full-flow, encore-deploy, last30days, 18 research skills, …)
 └── wallpapers/
 ```
 

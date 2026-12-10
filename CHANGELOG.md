@@ -12,6 +12,19 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.86] - 2026-12-10
+
+### Changed
+- **`engine_advance` now has an independent reviewer check every commit, not just worktree merges.** A task that is not `trivial` goes to the reviewer before it is committed on the main checkout. A FAIL commits nothing, unstages the files and sends the task back to verify, and the same diff is not reviewed twice. On one project the reviewer had caught agents weakening acceptance tests to make them pass, but before this change 79% of tasks never reached it.
+- **`/feature plan`: a UI phase with a mockup now gets a "matches the mockup" acceptance check, measured with the new `ui-fidelity` skill.** Each screen is rendered with the mockup's sample data at the artboard size and compared with the mockup by pixel and SSIM, using thresholds the user picks. Every UI task runs this comparison for the screens it touches. Before, a UI phase could finish with every check green and still not look like the mockup. `[manual]` is now allowed only for things a script cannot see, such as native window chrome, OS dialogs, packaging, or real devices and credentials.
+- **New bundled skill `ui-fidelity`**: `capture.js` (run from omp `eval`) captures each screen in omp's own headless browser at its artboard's size. `compare.py` (run from any shell or `[verify:]`) scores every screen against its artboard (share of pixels within the tolerance, block SSIM, masks that must give a reason), and writes heatmaps and a `REPORT.md`. A capture taken before the UI sources last changed fails as stale. One `fidelity.json` per repo holds the URL template, thresholds and screen ↔ artboard pairs. Mockups drawn as a window on a desktop wallpaper (macOS design canvases) are supported. The project still writes its own fixture mode (a URL that renders one screen with sample data).
+- **`/feature ship` checks `[manual]` items itself before asking you.** Anything visible in a browser render is checked through the mockup comparison or the `browser` tool, with a screenshot as evidence. What is left becomes a single checklist that you answer once.
+- **The `/feature` dev prompt requires reading lines with `read`/`grep` before editing them.** Lines shown by `cat`/`sed`/`rg` inside `bash` carry no line tag, so `edit` rejects them. On one project 24% of edits were rejected this way.
+- **The `8sync-cli` skill is now called `ckit-cli`, and the CLI's help, skills, commands and docs say `ckit` throughout.** `ckit up` removes the old `~/.omp/skills/8sync-cli` and project `.omp/skills/8sync-cli` copies and renames the entry in `skills.toml`. Files written by the earlier `8sync` binary are taken over in place: managed blocks in `.gitignore`, `agents/KNOWLEDGE.md`, `models.yml` and fish config are updated rather than duplicated. `kitty.conf` includes `ckit.conf` instead of `8sync.conf`. Old `8sync-*` timers and `8sync-llm-*` services are replaced by their `ckit-` versions, and the Feynman bridge keeps track of the providers it added.
+
+### Fixed
+- **The `encore-deploy`, `full-flow` and `assp-skill` skills name the 8 Sync Dev projects correctly again.** Deploying them turned `8syncdev` into `ckitdev`, so their triggers, app names and URLs were wrong.
+
 ## [0.1.85] - 2026-12-08
 
 ### Changed

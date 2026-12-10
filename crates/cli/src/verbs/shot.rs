@@ -8,11 +8,11 @@ use crate::ui;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync shot http://localhost:3000/dashboard
-      8sync shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png   # ?shot=1 = graph canvas only
-      8sync shot http://localhost:5173/login -o /tmp/login.png
-      8sync shot ./docs/index.html
-      8sync shot <url> --width 1400 --height 2200 --wait 4000
+      ckit shot http://localhost:3000/dashboard
+      ckit shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png   # ?shot=1 = graph canvas only
+      ckit shot http://localhost:5173/login -o /tmp/login.png
+      ckit shot ./docs/index.html
+      ckit shot <url> --width 1400 --height 2200 --wait 4000
 
     USE CASE
       Render a URL or local HTML file to PNG so a VISION-capable model (Opus-class)
@@ -32,7 +32,7 @@ pub struct Args {
     /// URL (http/https/file) or local HTML file to render.
     pub target: String,
     /// Output PNG path.
-    #[arg(short, long, default_value = "/tmp/8sync-shot.png")]
+    #[arg(short, long, default_value = "/tmp/ckit-shot.png")]
     pub output: String,
     /// Viewport width in px.
     #[arg(long, default_value_t = 1280)]
@@ -73,7 +73,7 @@ pub fn run(a: Args) -> Result<()> {
     let Some(chrome) = find_chromium() else {
         ui::err(
             "no Chromium found — install `chromium` (pacman -S chromium), \
-             or run `8sync setup` so omp's bundled copy is present",
+             or run `ckit setup` so omp's bundled copy is present",
         );
         return Ok(());
     };

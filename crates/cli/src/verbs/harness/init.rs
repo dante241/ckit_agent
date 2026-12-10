@@ -1,4 +1,4 @@
-//! `8sync harness init` — one command to stand up a maximal agent harness:
+//! `ckit harness init` — one command to stand up a maximal agent harness:
 //! deploy every bundled skill (+ codegraph binary + external skill packs),
 //! pull registered skills (agents/skills.toml), init codegraph, seed agent
 //! memory + CHANGELOG, and inject force-load rules into the root
@@ -39,7 +39,7 @@ impl Progress {
 }
 
 pub(crate) fn harness_init(env: &env_detect::Env, _force: bool) -> Result<()> {
-    ui::header("8sync harness init");
+    ui::header("ckit harness init");
     deploy::migrate_namespace(&env.home);
     let in_project = discover::detect_current_project_root().is_some();
     let total = if in_project { 8 } else { 3 };
@@ -82,7 +82,7 @@ pub(crate) fn harness_init(env: &env_detect::Env, _force: bool) -> Result<()> {
     if let Some(root) = discover::detect_current_project_root() {
         // Pull every skill registered in agents/skills.toml from its source
         // (git collections like feynman, builtin:, path:) — mirrors bare
-        // `8sync harness` so init is a true superset, not a smaller bootstrap.
+        // `ckit harness` so init is a true superset, not a smaller bootstrap.
         // No global→project skill copy: skills live in ~/.omp/skills/ (global)
         // or <root>/.omp/skills/ (project-local, only if explicitly added).
         deploy::remove_project_skill_copies(&root);
@@ -99,7 +99,7 @@ pub(crate) fn harness_init(env: &env_detect::Env, _force: bool) -> Result<()> {
         crate::verbs::skill::pack::ensure_listed_packs(&env.home, &root);
         for pk in discover_packs() {
             if !is_pack_installed(&root, &pk.name) {
-                let cmd = crate::brand::render(&format!("8sync skill add pack:{}", pk.name)).into_owned();
+                let cmd = crate::brand::render(&format!("ckit skill add pack:{}", pk.name)).into_owned();
                 ui::info(&format!("pack `{}` ({}) available: {}", pk.name, pk.description, cmd));
             }
         }
@@ -121,13 +121,13 @@ pub(crate) fn harness_init(env: &env_detect::Env, _force: bool) -> Result<()> {
         let _ = deploy::ensure_engine(&env.home, Some(&root));
         let _ = deploy::cleanup_legacy_gs(&env.home, Some(&root));
         p.done();
-        ui::info("start a session: `8sync .` or `omp --continue`");
-        ui::info("refresh later: `8sync harness up`  (auto: `8sync harness up --timer 30m`)");
-        ui::info("opt-in skill: `8sync skill add builtin:social-growth` (social/branding/leads — không auto-bật)");
+        ui::info("start a session: `ckit .` or `omp --continue`");
+        ui::info("refresh later: `ckit harness up`  (auto: `ckit harness up --timer 30m`)");
+        ui::info("opt-in skill: `ckit skill add builtin:social-growth` (social/branding/leads — không auto-bật)");
     } else {
         p.done();
         ui::warn("not inside a project (no AGENTS.md/.git/Cargo.toml/package.json/... in cwd or ancestors)");
-        ui::info("  → `cd` into a project root, then re-run `8sync harness init`");
+        ui::info("  → `cd` into a project root, then re-run `ckit harness init`");
         let _ = deploy::ensure_workflow_extension(&env.home, None);
         let _ = deploy::ensure_engine(&env.home, None);
     }

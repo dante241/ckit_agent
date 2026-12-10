@@ -1,12 +1,12 @@
-// `8sync bt` — Bluetooth control + troubleshooting (bluez).
+// `ckit bt` — Bluetooth control + troubleshooting (bluez).
 //
-//   8sync bt              status: rfkill, service, controller power, paired count
-//   8sync bt on           rfkill unblock + enable/start service + power on
-//   8sync bt off          power off controller + stop service
-//   8sync bt fix          the "nothing works" sequence: unblock rfkill, reload
+//   ckit bt              status: rfkill, service, controller power, paired count
+//   ckit bt on           rfkill unblock + enable/start service + power on
+//   ckit bt off          power off controller + stop service
+//   ckit bt fix          the "nothing works" sequence: unblock rfkill, reload
 //                         btusb, restart service, ensure AutoEnable, power on
-//   8sync bt restart      restart bluetooth.service + power on
-//   8sync bt status       same as no-arg
+//   ckit bt restart      restart bluetooth.service + power on
+//   ckit bt status       same as no-arg
 
 use anyhow::Result;
 use clap::Args as ClapArgs;
@@ -18,11 +18,11 @@ use crate::{platform, ui};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync bt                   status (rfkill / service / power / paired)
-          8sync bt on                unblock + enable service + power on
-          8sync bt off               power off + stop service
-          8sync bt fix               full troubleshoot when bluetooth is dead
-          8sync bt restart           restart service + power on
+          ckit bt                   status (rfkill / service / power / paired)
+          ckit bt on                unblock + enable service + power on
+          ckit bt off               power off + stop service
+          ckit bt fix               full troubleshoot when bluetooth is dead
+          ckit bt restart           restart service + power on
     "}
 )]
 pub struct Args {
@@ -35,7 +35,7 @@ pub fn run(a: Args) -> Result<()> {
         return Ok(());
     }
     if !present() {
-        ui::warn("bluez not installed — `8sync setup --profile bluetooth` (bluez + bluez-utils)");
+        ui::warn("bluez not installed — `ckit setup --profile bluetooth` (bluez + bluez-utils)");
         return Ok(());
     }
     match a.action.as_deref() {
@@ -45,39 +45,39 @@ pub fn run(a: Args) -> Result<()> {
         Some("fix")     => { bt_fix(); Ok(()) }
         Some("restart") => { bt_restart(); Ok(()) }
         Some(other) => {
-            ui::warn(&format!("unknown action `{}` — try `8sync bt -h`", other));
+            ui::warn(&format!("unknown action `{}` — try `ckit bt -h`", other));
             Ok(())
         }
     }
 }
 
 pub fn status() {
-    ui::header("8sync bt");
+    ui::header("ckit bt");
     status_quiet();
 }
 
-/// Compact status (also used by `8sync doctor`).
+/// Compact status (also used by `ckit doctor`).
 pub fn status_quiet() {
     if !present() {
         ui::skip("bluetooth", "bluez not installed");
         return;
     }
     match rfkill_blocked() {
-        Some(true)  => ui::warn("bluetooth: rfkill BLOCKED (run `8sync bt fix`)"),
+        Some(true)  => ui::warn("bluetooth: rfkill BLOCKED (run `ckit bt fix`)"),
         Some(false) => ui::ok("bluetooth: rfkill unblocked"),
         None        => {} // rfkill absent — skip the line
     }
     if svc_active() { ui::ok("bluetooth.service: active"); }
-    else            { ui::warn("bluetooth.service: inactive (run `8sync bt on`)"); }
+    else            { ui::warn("bluetooth.service: inactive (run `ckit bt on`)"); }
     match powered() {
         Some(true)  => ui::ok("controller: powered on"),
-        Some(false) => ui::info("controller: powered off (run `8sync bt on`)"),
+        Some(false) => ui::info("controller: powered off (run `ckit bt on`)"),
         None        => ui::info("controller: none detected"),
     }
     let n = paired_count();
     if n > 0 { ui::info(&format!("paired devices: {}", n)); }
     if btusb_autosuspend_risk() {
-        ui::warn("USB BT controller + autosuspend ON → may vanish after cold boot. Fix: `8sync bt fix`");
+        ui::warn("USB BT controller + autosuspend ON → may vanish after cold boot. Fix: `ckit bt fix`");
     }
 }
 
@@ -141,7 +141,7 @@ fn power_on() {
 }
 
 fn bt_on() {
-    ui::header("8sync bt on");
+    ui::header("ckit bt on");
     rfkill_unblock();
     if svc_active() {
         ui::skip("bluetooth.service", "already active");
@@ -155,7 +155,7 @@ fn bt_on() {
 }
 
 fn bt_off() {
-    ui::header("8sync bt off");
+    ui::header("ckit bt off");
     let _ = Command::new("bluetoothctl").args(["power", "off"]).status();
     ui::ok("controller: power off");
     let _ = Command::new("sudo").args(["systemctl", "stop", "bluetooth.service"]).status();
@@ -163,7 +163,7 @@ fn bt_off() {
 }
 
 fn bt_restart() {
-    ui::header("8sync bt restart");
+    ui::header("ckit bt restart");
     let _ = Command::new("sudo").args(["systemctl", "restart", "bluetooth.service"]).status();
     ui::ok("bluetooth.service: restarted");
     power_on();
@@ -171,7 +171,7 @@ fn bt_restart() {
 }
 
 fn bt_fix() {
-    ui::header("8sync bt fix");
+    ui::header("ckit bt fix");
     // 1. Unblock radio.
     rfkill_unblock();
     // 2. Persist the cold-boot fix: USB BT controllers (MediaTek/Realtek combo

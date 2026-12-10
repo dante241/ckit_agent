@@ -78,6 +78,6 @@ Khi gặp điểm "cần phán đoán thiết kế":
 
 Dừng thêm khi: cùng phase chạy lại mà gate vẫn không DONE · hành động không đảo được/outward (bảng trên) · context không còn đủ cho 1 phase sau compact (ghi handoff, báo user chạy `/feature --all` lại ở session mới — vòng lặp resume từ STATE).
 
-### Chạy không người trông (`8sync feature run`)
+### Chạy không người trông (`ckit feature run`)
 
-Khi không ngồi máy (đi làm, qua đêm) dùng `8sync feature run` (`--until HH:MM` nếu cần giờ dừng) thay `--all`: mỗi bước là 1 process `omp -p` mới (`plan --auto` → `go --auto` → `ship --auto`; bước đã xong theo STATE `next_action` thì bỏ qua), context sạch, đủ 2 tầng subagent; quyết định sang phase do `phase_gate.py` + `active_phase` tiến lên; báo cáo ở `agents/planning/<slug>/RUN-REPORT.md`. Process đó KHÔNG có người: điểm nào bảng trên ghi "escalate user" → KHÔNG làm, SKIP + ghi NEEDS-CONFIRM vào STATE Blockers rồi kết thúc lượt. `--all` trong session thì tốn context hơn (cả phase chung 1 context) — >2 phase nên dùng `feature run`.
+Khi không ngồi máy (đi làm, qua đêm) dùng `ckit feature run` (`--until HH:MM` nếu cần giờ dừng) thay `--all`: mỗi bước là 1 process `omp -p` mới (`plan --auto` → `go --auto` → `ship --auto`; bước đã xong theo STATE `next_action` thì bỏ qua), context sạch, đủ 2 tầng subagent; quyết định sang phase do `phase_gate.py` + `active_phase` tiến lên; báo cáo ở `agents/planning/<slug>/RUN-REPORT.md`. Process đó KHÔNG có người: điểm nào bảng trên ghi "escalate user" → KHÔNG làm, SKIP + ghi NEEDS-CONFIRM vào STATE Blockers rồi kết thúc lượt. `--all` trong session thì tốn context hơn (cả phase chung 1 context) — >2 phase nên dùng `feature run`.

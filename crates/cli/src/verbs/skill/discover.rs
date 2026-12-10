@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
-/// One `[name]` section of `~/.config/8sync/skills.toml`.
+/// One `[name]` section of `~/.config/ckit/skills.toml`.
 #[derive(Deserialize)]
 pub(crate) struct SkillEntry {
     /// Install source: git URL, `path:<abs>`, or `builtin:<name>`.
@@ -27,11 +27,11 @@ pub(crate) fn read_registry(toml_path: &Path) -> BTreeMap<String, SkillEntry> {
 }
 
 /// Write a registry map to a TOML manifest — the committed project manifest
-/// `agents/skills.toml`, so `8sync harness` re-pulls the same skills on any
-/// machine (the global `~/.config/8sync/skills.toml` is machine-local).
+/// `agents/skills.toml`, so `ckit harness` re-pulls the same skills on any
+/// machine (the global `~/.config/ckit/skills.toml` is machine-local).
 pub(crate) fn write_registry(toml_path: &Path, reg: &BTreeMap<String, SkillEntry>) -> Result<()> {
     let mut s = String::from(
-        "# agents/skills.toml — project skill manifest (committed). `8sync harness` re-pulls these on any machine.\n",
+        "# agents/skills.toml — project skill manifest (committed). `ckit harness` re-pulls these on any machine.\n",
     );
     for (name, e) in reg {
         s.push_str(&format!("\n[{}]\nsrc = \"{}\"\n", name, e.src));
@@ -69,7 +69,7 @@ pub(crate) fn list_installed_skill_dirs(skills_dir: &Path) -> Result<Vec<PathBuf
 /// Walk up from the cwd to the nearest recognised project root.
 pub(crate) fn detect_current_project_root() -> Option<PathBuf> {
     // Markers in priority order. AGENTS.md / CLAUDE.md / agents/ catch projects
-    // already seeded by `8sync .` even when they lack a language manifest.
+    // already seeded by `ckit .` even when they lack a language manifest.
     // `.git` / `.hg` catch any VCS repo. The rest cover major ecosystems.
     let markers = [
         "AGENTS.md",

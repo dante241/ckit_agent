@@ -9,12 +9,12 @@ use crate::ui;
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync note \"switched state lib to zustand\"
-          8sync note --tag arch \"cache layer will use valkey\"
-          8sync note --tag bug  \"login fails when password contains double-quote\"
-          8sync note --tag idea \"add dark mode toggle in settings\"
-          8sync note --tag todo \"write integration test for /api/login\"
-          8sync note                                  open agents/NOTES.md in $EDITOR
+          ckit note \"switched state lib to zustand\"
+          ckit note --tag arch \"cache layer will use valkey\"
+          ckit note --tag bug  \"login fails when password contains double-quote\"
+          ckit note --tag idea \"add dark mode toggle in settings\"
+          ckit note --tag todo \"write integration test for /api/login\"
+          ckit note                                  open agents/NOTES.md in $EDITOR
 
         WHERE IT'S WRITTEN
           Notes are appended to <repo>/agents/NOTES.md with a timestamp + tag.
@@ -41,7 +41,7 @@ pub fn run(a: Args) -> Result<()> {
     std::fs::create_dir_all(&agents_dir)?;
     let notes = agents_dir.join("NOTES.md");
     if !notes.exists() {
-        std::fs::write(&notes, "# NOTES (8sync managed — append-only)\n\n")?;
+        std::fs::write(&notes, "# NOTES (ckit managed — append-only)\n\n")?;
     }
 
     if a.message.is_empty() {

@@ -1,4 +1,4 @@
-//! `8sync harness bench` — deterministic benchmark of the loop-engineering
+//! `ckit harness bench` — deterministic benchmark of the loop-engineering
 //! context budget. Measures what the ckit layer puts into EVERY session
 //! (force-load prefix + APPEND_SYSTEM + the STATE recall the hook injects)
 //! versus what is read only on demand (skill bodies, memory files), plus a
@@ -175,7 +175,7 @@ fn measure(home: &Path, root: &Path) -> (BenchMetrics, ForceLoadStats) {
 }
 
 pub(crate) fn harness_bench(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync harness bench — loop-engineering context budget");
+    ui::header("ckit harness bench — loop-engineering context budget");
     let Some(root) = detect_current_project_root() else {
         ui::warn("not inside a project — cd into a repo root and re-run");
         return Ok(());

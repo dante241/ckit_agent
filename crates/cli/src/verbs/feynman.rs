@@ -1,4 +1,4 @@
-//! `8sync feynman auth-omp` — bridge Feynman (companion-inc/feynman, a Pi-based
+//! `ckit feynman auth-omp` — bridge Feynman (companion-inc/feynman, a Pi-based
 //! research agent) to omp's already-authenticated providers, so Feynman shows and
 //! uses the SAME models — reusing omp's Claude Pro/Max OAuth (and API keys) without
 //! a second login. omp is a fast-moving Pi fork with a fresh model catalog + a
@@ -14,7 +14,7 @@
 //!
 //! `status` shows the bridge; `off` removes only the entries we manage (a sidecar
 //! records them; Feynman's own `feynman model login` creds are never touched).
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use anyhow::{anyhow, Result};
@@ -24,15 +24,25 @@ use serde_json::{Map, Value};
 use crate::ui;
 
 /// Sidecar recording which auth.json providers WE wrote (so `off` removes only ours).
-const MANAGED: &str = ".8sync-omp.json";
+const MANAGED: &str = ".ckit-omp.json";
+
+/// `<agent_dir>/MANAGED`, taking over the sidecar the earlier `8sync` binary wrote.
+fn managed_path(agent_dir: &Path) -> PathBuf {
+    let side = agent_dir.join(MANAGED);
+    let legacy = agent_dir.join(".8sync-omp.json");
+    if !side.exists() && legacy.exists() {
+        let _ = std::fs::rename(&legacy, &side);
+    }
+    side
+}
 
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync feynman auth-omp    mirror omp's authed providers -> Feynman (reuse Claude OAuth + keys)
-      8sync feynman             same as `auth-omp` (default)
-      8sync feynman status      show which providers are bridged from omp
-      8sync feynman off         remove the omp-managed entries from Feynman's auth.json
+      ckit feynman auth-omp    mirror omp's authed providers -> Feynman (reuse Claude OAuth + keys)
+      ckit feynman             same as `auth-omp` (default)
+      ckit feynman status      show which providers are bridged from omp
+      ckit feynman off         remove the omp-managed entries from Feynman's auth.json
 
     WHAT IT DOES
       Feynman (Pi research agent) and omp both read `<home>/agent/auth.json` in the same
@@ -58,17 +68,17 @@ pub fn run(a: Args) -> Result<()> {
         Some("off") | Some("remove") | Some("clear") => off(&agent_dir),
         Some(other) => {
             ui::warn(&format!("unknown subcommand: {other}"));
-            ui::info("try: 8sync feynman [auth-omp|status|off]");
+            ui::info("try: ckit feynman [auth-omp|status|off]");
             Ok(())
         }
     }
 }
 
 fn auth_omp(home: &Path, agent_dir: &Path) -> Result<()> {
-    ui::header("8sync feynman auth-omp");
+    ui::header("ckit feynman auth-omp");
 
     if which::which("omp").is_err() {
-        return Err(anyhow!("omp not found on PATH - run `8sync setup` first"));
+        return Err(anyhow!("omp not found on PATH - run `ckit setup` first"));
     }
     let db = home.join(".omp/agent/agent.db");
     if !db.exists() {
@@ -130,25 +140,25 @@ fn auth_omp(home: &Path, agent_dir: &Path) -> Result<()> {
     std::fs::write(&auth_path, serde_json::to_string_pretty(&Value::Object(root))?)?;
     set_600(&auth_path);
 
-    let side = agent_dir.join(MANAGED);
+    let side = managed_path(agent_dir);
     std::fs::write(&side, serde_json::to_string_pretty(&serde_json::json!({ "providers": managed }))?)?;
 
     ui::ok(&format!("bridged {} provider(s) -> {}", managed.len(), auth_path.display()));
     ui::info("verify: `feynman model list` (shows the same providers/models omp is authed for)");
-    ui::info("Claude Pro/Max OAuth draws from subscription extra-usage (billed per token). Re-run `8sync feynman auth-omp` when the OAuth token expires - omp stays the sole refresher.");
+    ui::info("Claude Pro/Max OAuth draws from subscription extra-usage (billed per token). Re-run `ckit feynman auth-omp` when the OAuth token expires - omp stays the sole refresher.");
     Ok(())
 }
 
 fn status(agent_dir: &Path) -> Result<()> {
-    ui::header("8sync feynman - status");
+    ui::header("ckit feynman - status");
     let auth_path = agent_dir.join("auth.json");
     if !auth_path.exists() {
-        ui::info(&format!("no Feynman auth.json yet ({}). Run `8sync feynman auth-omp`.", auth_path.display()));
+        ui::info(&format!("no Feynman auth.json yet ({}). Run `ckit feynman auth-omp`.", auth_path.display()));
         return Ok(());
     }
-    let managed = read_managed(&agent_dir.join(MANAGED));
+    let managed = read_managed(&managed_path(agent_dir));
     if managed.is_empty() {
-        ui::info("no omp-managed providers recorded here. Run `8sync feynman auth-omp`.");
+        ui::info("no omp-managed providers recorded here. Run `ckit feynman auth-omp`.");
     } else {
         for p in &managed {
             ui::ok(&format!("bridged from omp: {p}"));
@@ -161,9 +171,9 @@ fn status(agent_dir: &Path) -> Result<()> {
 }
 
 fn off(agent_dir: &Path) -> Result<()> {
-    ui::header("8sync feynman - off");
+    ui::header("ckit feynman - off");
     let auth_path = agent_dir.join("auth.json");
-    let side = agent_dir.join(MANAGED);
+    let side = managed_path(agent_dir);
     let managed = read_managed(&side);
     if managed.is_empty() {
         ui::info("nothing to remove (no omp-managed providers recorded).");

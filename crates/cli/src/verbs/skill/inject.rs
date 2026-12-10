@@ -8,8 +8,8 @@ use super::discover::list_installed_skill_dirs;
 use super::meta::meta_for_dir;
 use crate::ui;
 
-pub(crate) const BEGIN: &str = "<!-- 8sync:skills:begin -->";
-pub(crate) const END: &str = "<!-- 8sync:skills:end -->";
+pub(crate) const BEGIN: &str = "<!-- ckit:skills:begin -->";
+pub(crate) const END: &str = "<!-- ckit:skills:end -->";
 
 /// Find the byte offset of `needle` only when it occurs as the start of a line
 /// (offset 0, or the byte immediately before is '\n'). Returns the offset of
@@ -28,13 +28,13 @@ fn find_line(hay: &str, needle: &str) -> Option<usize> {
 }
 
 /// Locate the skills block, preferring the current (possibly rebranded)
-/// sentinels and falling back to the legacy `8sync:` sentinels so a rebranded
-/// binary migrates an existing file IN PLACE (no duplicate block). Returns
+/// sentinels and falling back to the legacy `8sync:` sentinels so an
+/// existing file from an older binary migrates IN PLACE (no duplicate block). Returns
 /// `(begin_offset, end_offset, end_marker_len)`.
 fn find_block(existing: &str) -> Option<(usize, usize, usize)> {
     let cur_b = crate::brand::sentinel_begin();
     let cur_e = crate::brand::sentinel_end();
-    for (bm, em) in [(cur_b.as_str(), cur_e.as_str()), (BEGIN, END)] {
+    for (bm, em) in [(cur_b.as_str(), cur_e.as_str()), (crate::brand::LEGACY_SENTINEL_BEGIN, crate::brand::LEGACY_SENTINEL_END)] {
         if let (Some(b), Some(e)) = (find_line(existing, bm), find_line(existing, em)) {
             if b < e {
                 return Some((b, e, em.len()));
@@ -47,7 +47,7 @@ fn find_block(existing: &str) -> Option<(usize, usize, usize)> {
 /// Priority rank for always-on skills (lower = read earlier). The force-load
 /// block lists always-on skills in EXACTLY this order; agents read top-down so
 /// position == priority. The canonical chain is:
-///   codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing → locate-anything
+///   codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing → locate-anything
 /// codegraph (code intel), karpathy (engineering discipline) and ponytail
 /// (lazy-senior YAGNI) form the engineering core; the brand + frontend-design
 /// skills follow; the harness/token-routing tooling closes. Skills not listed
@@ -61,7 +61,7 @@ pub(crate) fn always_on_rank(dirname: &str) -> usize {
         "assp-skill" => 3,
         "impeccable" => 4,
         "taste-skill" => 5,
-        "8sync-cli" => 6,
+        "ckit-cli" => 6,
         "image-routing" => 7,
         "locate-anything" => 8,
         _ => usize::MAX,
@@ -77,7 +77,7 @@ pub(crate) fn is_always_on(dirname: &str) -> bool {
 /// the block and reported as their own group by `harness bench`; like every
 /// skill, the body is read only when a matching task triggers it.
 pub(crate) fn always_on_core(dirname: &str) -> bool {
-    matches!(dirname, "codegraph" | "karpathy-guidelines" | "ponytail" | "8sync-cli")
+    matches!(dirname, "codegraph" | "karpathy-guidelines" | "ponytail" | "ckit-cli")
 }
 
 /// On-demand skills gated by a project-tech predicate: only surfaced in the
@@ -197,17 +197,17 @@ pub(crate) fn build_force_load(home: &Path, root: &Path) -> ForceLoadStats {
         }
     }
     if always_lines.is_empty() {
-        always_lines.push_str("- _(none — run `8sync harness init`)_\n");
+        always_lines.push_str("- _(none — run `ckit harness init`)_\n");
     }
     if ondemand.is_empty() {
-        ondemand_lines.push_str("- _(none — add via `8sync skill add <github-url>`)_\n");
+        ondemand_lines.push_str("- _(none — add via `ckit skill add <github-url>`)_\n");
     }
 
     let has_codegraph_bin = which::which("codegraph").is_ok();
     let codegraph_install_hint: &str = if has_codegraph_bin {
         ""
     } else {
-        "> ⚠ `codegraph` binary chưa cài. Chạy `8sync harness init` (auto cài) HOẶC `npx -y @colbymchenry/codegraph install` rồi quay lại đọc tiếp.\n\n"
+        "> ⚠ `codegraph` binary chưa cài. Chạy `ckit harness init` (auto cài) HOẶC `npx -y @colbymchenry/codegraph install` rồi quay lại đọc tiếp.\n\n"
     };
 
     let head = format!(

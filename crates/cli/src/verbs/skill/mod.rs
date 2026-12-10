@@ -1,7 +1,7 @@
-//! `8sync skill` — manage the skill library (list / add / gen).
+//! `ckit skill` — manage the skill library (list / add / gen).
 //!
 //! Deploying the bundled library, mirroring it into a project, force-load
-//! injection, memory + CHANGELOG seeding live in `8sync harness init`
+//! injection, memory + CHANGELOG seeding live in `ckit harness init`
 //! (see `verbs::harness`). This verb is the per-skill toolbox.
 use anyhow::Result;
 use clap::Args as ClapArgs;
@@ -27,22 +27,22 @@ pub(crate) use inject::inject_agents_md;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync skill                                                list installed skills (global + project-local) with descriptions
-      8sync skill list                                           same as above
-      8sync skill help                                           explain the auto-inject flow and config paths
-      8sync skill add https://github.com/addyosmani/agent-skills install a skill OR a whole skills/<name>/ collection
-      8sync skill add gh:owner/repo                              same, short form
-      8sync skill add path:/abs/path#better-name                 register a local dir (symlink), optionally renamed
-      8sync skill add builtin:karpathy                           register a builtin skill (already shipped)
-      8sync skill add pack:vtiger-php                             install a domain pack in this project (omp extension via .omp/settings.json)
-      8sync skill gen 1 2                                        FUSE local skill #1 and #2 into one combined SKILL.md
-      8sync skill gen karpathy-guidelines codegraph              same, but by name
-      8sync skill update [name]                                  re-pull registered skills from their source (git/builtin/path); inside a project also refresh its pack
-      8sync skill update vtiger-php --force                      refresh the pack, overwriting locally edited files (old copy kept as .bak)
+      ckit skill                                                list installed skills (global + project-local) with descriptions
+      ckit skill list                                           same as above
+      ckit skill help                                           explain the auto-inject flow and config paths
+      ckit skill add https://github.com/addyosmani/agent-skills install a skill OR a whole skills/<name>/ collection
+      ckit skill add gh:owner/repo                              same, short form
+      ckit skill add path:/abs/path#better-name                 register a local dir (symlink), optionally renamed
+      ckit skill add builtin:karpathy                           register a builtin skill (already shipped)
+      ckit skill add pack:vtiger-php                             install a domain pack in this project (omp extension via .omp/settings.json)
+      ckit skill gen 1 2                                        FUSE local skill #1 and #2 into one combined SKILL.md
+      ckit skill gen karpathy-guidelines codegraph              same, but by name
+      ckit skill update [name]                                  re-pull registered skills from their source (git/builtin/path); inside a project also refresh its pack
+      ckit skill update vtiger-php --force                      refresh the pack, overwriting locally edited files (old copy kept as .bak)
 
     NOTE
-      Deploy + force-load + memory + CHANGELOG → `8sync harness init`
-      (the old `8sync skill sync` was renamed to `8sync harness init`).
+      Deploy + force-load + memory + CHANGELOG → `ckit harness init`
+      (the old `ckit skill sync` was renamed to `ckit harness init`).
 
     SPEC
       Each skill is a directory containing `SKILL.md` at its root (Anthropic Agent
@@ -50,7 +50,7 @@ pub(crate) use inject::inject_agents_md;
       A collection repo (`skills/<name>/SKILL.md`) installs every sub-skill.
 
     FILES
-      ~/.config/8sync/skills.toml      skill registry (editable TOML)
+      ~/.config/ckit/skills.toml      skill registry (editable TOML)
       ~/.omp/skills/                   global skill directories (one per skill)
       ~/.omp/agent/APPEND_SYSTEM.md    always-on rules appended to every omp system prompt
       <project>/.omp/skills/            project-local skills (referenced from AGENTS.md)
@@ -85,11 +85,11 @@ pub fn run(a: Args) -> Result<()> {
         }
         Some(other) => {
             if other == "sync" {
-                ui::warn("`8sync skill sync` đã đổi tên → chạy `8sync harness init`.");
+                ui::warn("`ckit skill sync` đã đổi tên → chạy `ckit harness init`.");
             } else {
                 ui::warn(&format!("unknown subcommand: {}", other));
             }
-            ui::info("try: 8sync skill help  (hoặc: 8sync harness init)");
+            ui::info("try: ckit skill help  (hoặc: ckit harness init)");
             Ok(())
         }
     }

@@ -1,4 +1,4 @@
-//! `8sync harness` (bare, no subcommand) — the ONE command that makes a project
+//! `ckit harness` (bare, no subcommand) — the ONE command that makes a project
 //! fully agent-ready and current, in a single idempotent pass:
 //!   skills (deploy bundled + external) → update (pull registered from source) →
 //!   inject force-load → seed memory + gitleaks hook → consolidate learnings →
@@ -14,15 +14,15 @@ use crate::verbs::skill::{deploy, discover, inject_agents_md, inject_subfolder_i
 use crate::{env_detect, ui};
 
 pub(crate) fn harness_auto(env: &env_detect::Env, _force: bool) -> Result<()> {
-    ui::header("8sync harness");
+    ui::header("ckit harness");
 
     // 1. Global skill library + rule layer — idempotent, shared with
-    //    `8sync harness global` (re-deploys bundled skills new in this binary
-    //    after `8sync up`, the master force-load file, APPEND_SYSTEM, MCPs).
+    //    `ckit harness global` (re-deploys bundled skills new in this binary
+    //    after `ckit up`, the master force-load file, APPEND_SYSTEM, MCPs).
     super::global::global_pass(env)?;
 
     let Some(root) = discover::detect_current_project_root() else {
-        ui::ok("global skills ready — `cd` into a project and re-run `8sync harness`");
+        ui::ok("global skills ready — `cd` into a project and re-run `ckit harness`");
         let _ = deploy::ensure_workflow_extension(&env.home, None);
         let _ = deploy::ensure_engine(&env.home, None);
         let _ = deploy::cleanup_legacy_gs(&env.home, None);
@@ -32,7 +32,7 @@ pub(crate) fn harness_auto(env: &env_detect::Env, _force: bool) -> Result<()> {
     // 2. Update registered skills from their sources (git/builtin/path — additive,
     //    never clobbers an edited local skill). No global→project skill copy:
     //    skills live in ~/.omp/skills/ (global) or <root>/.omp/skills/ (project-local,
-    //    only if explicitly added via `8sync skill add`).
+    //    only if explicitly added via `ckit skill add`).
     let _ = update::update_skills(env, &crate::brand::config_dir(&env.home).join("skills.toml"), None, None);
     for d in discover::list_installed_skill_dirs(&root.join(".omp/skills")).unwrap_or_default() {
         deploy::ensure_skill_layout(&d);
@@ -58,6 +58,6 @@ pub(crate) fn harness_auto(env: &env_detect::Env, _force: bool) -> Result<()> {
     deploy::index_codebase_memory(&root);
 
     ui::ok(&format!("harness ready → {}", root.display()));
-    ui::info("background loop: `8sync harness up --timer 30m` · full rebuild: `8sync harness init`");
+    ui::info("background loop: `ckit harness up --timer 30m` · full rebuild: `ckit harness init`");
     Ok(())
 }

@@ -1,4 +1,4 @@
-//! `8sync harness add-local-model <path>` — load a GGUF model through a
+//! `ckit harness add-local-model <path>` — load a GGUF model through a
 //! Rust-native runtime (mistral.rs) and register it as an omp OpenAI provider,
 //! so omp can route to on-device GGUF models exactly like a cloud model.
 //!
@@ -10,7 +10,7 @@
 //! weights — pure Rust, memory-safe, exposes an OpenAI `/v1` endpoint. A per-model
 //! systemd *user* service keeps it served; the endpoint is registered in
 //! `~/.omp/agent/models.yml` under a managed sentinel block. A tiny TSV registry
-//! (`~/.config/8sync/local-models.tsv`) is the source of truth we regenerate the
+//! (`~/.config/ckit/local-models.tsv`) is the source of truth we regenerate the
 //! YAML block from, so `rm`/re-add and `gateway apply` never corrupt it.
 use anyhow::{bail, Context, Result};
 use std::collections::BTreeSet;
@@ -22,8 +22,8 @@ use crate::{env_detect, ui};
 /// Sentinel markers wrapping the managed provider block inside models.yml.
 /// Two-space indent so the block sits under the top-level `providers:` map.
 pub(crate) const BLOCK_BEGIN: &str =
-    "  # >>> 8sync:local-models (managed by `8sync harness add-local-model`) >>>";
-pub(crate) const BLOCK_END: &str = "  # <<< 8sync:local-models <<<";
+    "  # >>> ckit:local-models (managed by `ckit harness add-local-model`) >>>";
+pub(crate) const BLOCK_END: &str = "  # <<< ckit:local-models <<<";
 
 /// First port for a local model server; subsequent models take the next free one.
 const PORT_BASE: u16 = 8770;
@@ -57,7 +57,7 @@ pub(crate) fn harness_add_local_model(
         Some("rm") | Some("remove") => match args.get(1).filter(|s| !s.is_empty()) {
             Some(name) => remove(env, name),
             None => {
-                ui::warn("usage: 8sync harness add-local-model rm <name>");
+                ui::warn("usage: ckit harness add-local-model rm <name>");
                 Ok(())
             }
         },
@@ -71,7 +71,7 @@ pub(crate) fn harness_add_local_model(
 /// Add (or refresh) a local GGUF model: resolve source → ensure runtime → serve →
 /// register with omp → verify the endpoint responds.
 fn add(env: &env_detect::Env, path: &str, name: Option<String>, port_override: Option<u16>) -> Result<()> {
-    ui::header("8sync harness add-local-model — load a GGUF model into omp (mistral.rs)");
+    ui::header("ckit harness add-local-model — load a GGUF model into omp (mistral.rs)");
     let src = classify(path)?;
     let name = slug(&name.unwrap_or_else(|| default_name(&src)));
     if name.is_empty() {
@@ -107,15 +107,15 @@ fn add(env: &env_detect::Env, path: &str, name: Option<String>, port_override: O
         ui::ok(&format!("model `local/{name}` is serving (mistral.rs · port {port})"));
     } else {
         ui::warn(&format!(
-            "not ready yet — follow the load: journalctl --user -u 8sync-llm-{name} -f"
+            "not ready yet — follow the load: journalctl --user -u ckit-llm-{name} -f"
         ));
     }
 
     // 7. Usage.
     println!();
-    ui::info(&format!("use : 8sync ai --model local/{name} \"…\""));
-    ui::info(&format!("main: 8sync harness model default local/{name}   (route omp to it)"));
-    ui::info(&format!("list: 8sync harness add-local-model list   ·   rm: … rm {name}"));
+    ui::info(&format!("use : ckit ai --model local/{name} \"…\""));
+    ui::info(&format!("main: ckit harness model default local/{name}   (route omp to it)"));
+    ui::info(&format!("list: ckit harness add-local-model list   ·   rm: … rm {name}"));
     ui::info("persist across logout: loginctl enable-linger $USER");
     Ok(())
 }
@@ -256,7 +256,7 @@ fn free_port(reg: &[LocalModel]) -> u16 {
 }
 
 fn service_name(name: &str) -> String {
-    format!("8sync-llm-{name}.service")
+    format!("ckit-llm-{name}.service")
 }
 
 /// Write the per-model systemd user unit that serves the GGUF via mistral.rs.
@@ -272,7 +272,7 @@ fn write_service(
     let exec = serve_cmdline(runner, port, source);
     let unit = format!(
         "[Unit]\n\
-         Description=8sync local GGUF model `{name}` served by mistral.rs (Rust)\n\
+         Description=ckit local GGUF model `{name}` served by mistral.rs (Rust)\n\
          After=network-online.target\n\
          \n\
          [Service]\n\
@@ -396,16 +396,19 @@ pub(crate) fn write_models_yml(path: &std::path::Path, body: &str) -> Result<()>
     Ok(())
 }
 
-/// Remove the managed sentinel block (if present) from a models.yml body.
+/// Remove the managed sentinel block (if present) from a models.yml body,
+/// including one written with the earlier `8sync` markers.
 pub(crate) fn strip_block(s: &str) -> String {
+    let (old_begin, old_end) = (crate::brand::legacy_marker(BLOCK_BEGIN), crate::brand::legacy_marker(BLOCK_END));
     let mut out = String::new();
     let mut skip = false;
     for line in s.lines() {
-        if line.trim_end() == BLOCK_BEGIN {
+        let t = line.trim_end();
+        if t == BLOCK_BEGIN || t == old_begin {
             skip = true;
             continue;
         }
-        if line.trim_end() == BLOCK_END {
+        if t == BLOCK_END || t == old_end {
             skip = false;
             continue;
         }
@@ -493,7 +496,7 @@ fn ensure_providers(base: &str) -> String {
         return s;
     }
     if s.trim().is_empty() {
-        return "# omp model providers — managed by 8sync (`harness gateway` / `add-local-model`)\nproviders:\n".to_string();
+        return "# omp model providers — managed by ckit (`harness gateway` / `add-local-model`)\nproviders:\n".to_string();
     }
     s.push_str("providers:\n");
     s
@@ -543,10 +546,10 @@ fn wait_ready(port: u16, secs: u64) -> bool {
 }
 
 fn list(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync local GGUF models (mistral.rs → omp)");
+    ui::header("ckit local GGUF models (mistral.rs → omp)");
     let reg = load_registry(env);
     if reg.is_empty() {
-        ui::info("none — add one: 8sync harness add-local-model <path.gguf | org/repo | url>");
+        ui::info("none — add one: ckit harness add-local-model <path.gguf | org/repo | url>");
         return Ok(());
     }
     for m in &reg {
@@ -564,7 +567,7 @@ fn list(env: &env_detect::Env) -> Result<()> {
         );
     }
     println!();
-    ui::info("use: 8sync ai --model local/<name> \"…\"   ·   rm: 8sync harness add-local-model rm <name>");
+    ui::info("use: ckit ai --model local/<name> \"…\"   ·   rm: ckit harness add-local-model rm <name>");
     Ok(())
 }
 
@@ -605,14 +608,14 @@ fn slug(s: &str) -> String {
 }
 
 fn usage() {
-    ui::header("8sync harness add-local-model — load a GGUF model into omp (mistral.rs)");
-    println!("  add : 8sync harness add-local-model <path.gguf | org/repo | https://….gguf> [name]");
-    println!("  list: 8sync harness add-local-model list");
-    println!("  rm  : 8sync harness add-local-model rm <name>");
+    ui::header("ckit harness add-local-model — load a GGUF model into omp (mistral.rs)");
+    println!("  add : ckit harness add-local-model <path.gguf | org/repo | https://….gguf> [name]");
+    println!("  list: ckit harness add-local-model list");
+    println!("  rm  : ckit harness add-local-model rm <name>");
     println!();
     ui::info("Loads GGUF via mistral.rs (Rust, memory-safe), serves an OpenAI endpoint,");
     ui::info("and registers it in ~/.omp/agent/models.yml as `local/<name>`.");
-    ui::info("Then: 8sync ai --model local/<name> \"…\"  ·  main: 8sync harness model default local/<name>");
+    ui::info("Then: ckit ai --model local/<name> \"…\"  ·  main: ckit harness model default local/<name>");
 }
 
 #[cfg(test)]

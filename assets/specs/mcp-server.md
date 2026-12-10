@@ -1,6 +1,6 @@
 # MCP `server.json` — the standard spec (bundled, machine-local ground truth)
 
-> Deployed by `8sync harness global` to `~/.omp/specs/mcp-server.md`. This is the
+> Deployed by `ckit harness global` to `~/.omp/specs/mcp-server.md`. This is the
 > **authoritative, on-disk copy** of the Model Context Protocol server metadata
 > standard (registry schema `2025-12-11`). When you write, edit, or reason about
 > an MCP server config (`mcp.json`) or a registry `server.json`, follow THIS —

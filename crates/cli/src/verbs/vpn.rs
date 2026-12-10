@@ -1,13 +1,13 @@
-// `8sync vpn` — SoftEther VPN Client + VPN Gate (University of Tsukuba academic
+// `ckit vpn` — SoftEther VPN Client + VPN Gate (University of Tsukuba academic
 // public relays). Install the right SoftEther build, list relays, connect
 // through one as a full tunnel, and cleanly restore.
 //
-//   8sync vpn                 status (service · account · egress IP/country)
-//   8sync vpn install         softethervpn (AUR) + dhcpcd + enable client service
-//   8sync vpn list [CC]       fetch VPN Gate relays (opt. 2-letter country), by score
-//   8sync vpn on [CC|host|ip] connect best (or matching) relay + full-tunnel route
-//   8sync vpn off             disconnect + restore routes/DNS
-//   8sync vpn status          same as no-arg
+//   ckit vpn                 status (service · account · egress IP/country)
+//   ckit vpn install         softethervpn (AUR) + dhcpcd + enable client service
+//   ckit vpn list [CC]       fetch VPN Gate relays (opt. 2-letter country), by score
+//   ckit vpn on [CC|host|ip] connect best (or matching) relay + full-tunnel route
+//   ckit vpn off             disconnect + restore routes/DNS
+//   ckit vpn status          same as no-arg
 //
 // VPN Gate is an academic experiment: relays are volunteer-run and LOG traffic.
 // Treat it as a study/learning tunnel, never for anything sensitive.
@@ -30,16 +30,16 @@ const SERVICE: &str = "softethervpn-client.service";
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync vpn                 status: service · account · egress IP/country
-      8sync vpn install         SoftEther engine (AUR) + Windows GUI via Wine + dhcpcd + enable service
-      8sync vpn install --no-gui headless: engine + dhcpcd only, no Wine desktop GUI
-      8sync vpn gui             open the Windows VPN Client Manager (Wine) — the region-switch plugin
-      8sync vpn list            top VPN Gate relays by score
-      8sync vpn list JP         relays in a country (2-letter code)
-      8sync vpn on              connect the best relay + route all traffic through it
-      8sync vpn on JP           connect the best relay in a country
-      8sync vpn on 219.100.37.94 connect a specific relay IP (or host substring)
-      8sync vpn off             disconnect + restore routes/DNS
+      ckit vpn                 status: service · account · egress IP/country
+      ckit vpn install         SoftEther engine (AUR) + Windows GUI via Wine + dhcpcd + enable service
+      ckit vpn install --no-gui headless: engine + dhcpcd only, no Wine desktop GUI
+      ckit vpn gui             open the Windows VPN Client Manager (Wine) — the region-switch plugin
+      ckit vpn list            top VPN Gate relays by score
+      ckit vpn list JP         relays in a country (2-letter code)
+      ckit vpn on              connect the best relay + route all traffic through it
+      ckit vpn on JP           connect the best relay in a country
+      ckit vpn on 219.100.37.94 connect a specific relay IP (or host substring)
+      ckit vpn off             disconnect + restore routes/DNS
 
     VPN Gate = academic public relays (U. Tsukuba). Volunteer servers that LOG
     traffic — a learning/experiment tunnel, not for anything sensitive.
@@ -80,7 +80,7 @@ pub fn run(a: Args) -> Result<()> {
         }
         Some(other) => {
             ui::warn(&format!("unknown subcommand: {other}"));
-            ui::info("try: 8sync vpn [install | gui | list [CC] | on [CC|ip] | off | status]");
+            ui::info("try: ckit vpn [install | gui | list [CC] | on [CC|ip] | off | status]");
             Ok(())
         }
     }
@@ -89,14 +89,14 @@ pub fn run(a: Args) -> Result<()> {
 // ─── install ────────────────────────────────────────────────────────────
 
 fn install(env: &env_detect::Env, yes: bool, gui: bool) -> Result<()> {
-    ui::header("8sync vpn — install SoftEther client + VPN Gate");
+    ui::header("ckit vpn — install SoftEther client + VPN Gate");
     if !env.is_cachyos_or_arch() {
         ui::warn(&format!("auto-install is Arch-only (detected: {})", env.os_id));
-        ui::info("install SoftEther VPN Client + a DHCP client (dhcpcd) manually, then `8sync vpn on`");
+        ui::info("install SoftEther VPN Client + a DHCP client (dhcpcd) manually, then `ckit vpn on`");
         return Ok(());
     }
     let Some(helper) = env_detect::aur_helper() else {
-        return Err(anyhow!("no AUR helper (paru/yay) on PATH — run `8sync setup` first"));
+        return Err(anyhow!("no AUR helper (paru/yay) on PATH — run `ckit setup` first"));
     };
     // softethervpn = the maintained RTM 4.44 build (vpnclient + vpncmd + client
     // service) — the native Linux ENGINE that does the actual tunnel. The -git
@@ -112,7 +112,7 @@ fn install(env: &env_detect::Env, yes: bool, gui: bool) -> Result<()> {
     if gui {
         ui::step("desktop GUI: softethervpn-client-manager (Windows vpncmgr via Wine)");
         if let Err(e) = pkg::aur_install_safe(helper, &["softethervpn-client-manager"], yes) {
-            ui::warn(&format!("GUI install failed ({e}) — engine still works via `8sync vpn on`"));
+            ui::warn(&format!("GUI install failed ({e}) — engine still works via `ckit vpn on`"));
         }
     } else {
         ui::skip("desktop GUI", "--no-gui (headless: CLI-only)");
@@ -129,7 +129,7 @@ fn install(env: &env_detect::Env, yes: bool, gui: bool) -> Result<()> {
     } else {
         ui::warn(&format!("could not start {SERVICE} — try: sudo systemctl enable --now {SERVICE}"));
     }
-    ui::info("GUI (Windows-like, region plugin): `8sync vpn gui`  ·  CLI region-switch + routing: `8sync vpn on JP`");
+    ui::info("GUI (Windows-like, region plugin): `ckit vpn gui`  ·  CLI region-switch + routing: `ckit vpn on JP`");
     Ok(())
 }
 
@@ -139,20 +139,20 @@ fn install(env: &env_detect::Env, yes: bool, gui: bool) -> Result<()> {
 /// Wine, packaged as `softethervpn-client-manager`. This is where the
 /// Windows-style VPN Gate region-switcher plugin lives. It drives the native
 /// Linux client service; the reliable full-tunnel ROUTING on Linux is still
-/// `8sync vpn on` (the Linux client can't rewrite the routing table itself).
+/// `ckit vpn on` (the Linux client can't rewrite the routing table itself).
 fn gui() -> Result<()> {
-    ui::header("8sync vpn — desktop GUI (VPN Client Manager)");
+    ui::header("ckit vpn — desktop GUI (VPN Client Manager)");
     let bin = if which::which("vpncmgr").is_ok() {
         "vpncmgr"
     } else {
         ui::warn("desktop GUI not installed (softethervpn-client-manager / vpncmgr)");
-        ui::info("install it: `8sync vpn install`  (pulls the Windows manager + Wine)");
+        ui::info("install it: `ckit vpn install`  (pulls the Windows manager + Wine)");
         return Ok(());
     };
     // Make sure the engine it controls is up.
     let _ = priv_cmd("systemctl").args(["start", SERVICE]).status();
     ui::info("launching Windows VPN Client Manager under Wine — connect to `localhost`, then use the VPN Gate plugin to pick a region.");
-    ui::warn("GUI drives the connection; if traffic isn't routed through it, run `8sync vpn on` for the Linux routing.");
+    ui::warn("GUI drives the connection; if traffic isn't routed through it, run `ckit vpn on` for the Linux routing.");
     // Detach so the terminal returns.
     match Command::new(bin).spawn() {
         Ok(_) => ui::ok("VPN Client Manager launched"),
@@ -213,7 +213,7 @@ fn fetch_relays() -> Result<Vec<Relay>> {
 }
 
 fn list(cc: Option<&str>) -> Result<()> {
-    ui::header("8sync vpn — VPN Gate relays");
+    ui::header("ckit vpn — VPN Gate relays");
     let mut relays = fetch_relays()?;
     if let Some(c) = cc {
         let c = c.to_uppercase();
@@ -241,7 +241,7 @@ fn list(cc: Option<&str>) -> Result<()> {
             r.score
         );
     }
-    ui::info("connect best: `8sync vpn on`  ·  by country: `8sync vpn on JP`");
+    ui::info("connect best: `ckit vpn on`  ·  by country: `ckit vpn on JP`");
     Ok(())
 }
 
@@ -269,7 +269,7 @@ fn pick(sel: Option<&str>) -> Result<Relay> {
                 return relays
                     .into_iter()
                     .find(|r| r.cc.eq_ignore_ascii_case(&c))
-                    .ok_or_else(|| anyhow!("no relay in country {c} (try `8sync vpn list {c}`)"));
+                    .ok_or_else(|| anyhow!("no relay in country {c} (try `ckit vpn list {c}`)"));
             }
             // Host substring.
             relays
@@ -283,10 +283,10 @@ fn pick(sel: Option<&str>) -> Result<Relay> {
 // ─── connect / disconnect ─────────────────────────────────────────────────
 
 fn on(env: &env_detect::Env, sel: Option<&str>, port: u16) -> Result<()> {
-    ui::header("8sync vpn — connect VPN Gate");
+    ui::header("ckit vpn — connect VPN Gate");
     if which::which("vpncmd").is_err() {
         ui::warn("SoftEther VPN client not installed");
-        ui::info("run: `8sync vpn install`");
+        ui::info("run: `ckit vpn install`");
         return Ok(());
     }
     let _ = priv_cmd("systemctl").args(["start", SERVICE]).status();
@@ -327,7 +327,7 @@ fn on(env: &env_detect::Env, sel: Option<&str>, port: u16) -> Result<()> {
     if !wait_connected(12) {
         let _ = vpncmd(&["AccountDisconnect", ACCOUNT]);
         return Err(anyhow!(
-            "VPN Gate handshake failed (relay busy/unreachable) — try another: `8sync vpn list`"
+            "VPN Gate handshake failed (relay busy/unreachable) — try another: `ckit vpn list`"
         ));
     }
     ui::ok("SoftEther session established");
@@ -377,12 +377,12 @@ fn on(env: &env_detect::Env, sel: Option<&str>, port: u16) -> Result<()> {
     let (eip, eloc) = after.unwrap();
     ui::ok(&format!("all traffic → VPN Gate {} {}  ·  egress {} ({})", r.cc, r.country, eip, eloc));
     ui::warn("VPN Gate relays are volunteer + LOGGED (academic use only) — nothing sensitive.");
-    ui::info("disconnect + restore: `8sync vpn off`  ·  status: `8sync vpn`");
+    ui::info("disconnect + restore: `ckit vpn off`  ·  status: `ckit vpn`");
     Ok(())
 }
 
 fn off(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync vpn — disconnect + restore");
+    ui::header("ckit vpn — disconnect + restore");
     let st = load_state(env);
     // Nothing set up (no saved state, no tap, not connected) -> don't touch
     // routes or prompt for sudo.
@@ -417,10 +417,10 @@ fn rollback(server_ip: &str, tap: &str, resolv_bak: Option<&str>) {
 // ─── status ───────────────────────────────────────────────────────────────
 
 fn status() {
-    ui::header("8sync vpn — status");
+    ui::header("ckit vpn — status");
     if which::which("vpncmd").is_err() {
         ui::warn("SoftEther VPN client not installed");
-        ui::info("install: `8sync vpn install`");
+        ui::info("install: `ckit vpn install`");
         return;
     }
     let active = Command::new("systemctl")
@@ -437,7 +437,7 @@ fn status() {
         Some((ip, loc)) => println!("  · egress: {ip} ({loc})"),
         None => println!("  · egress: unknown"),
     }
-    ui::info("connect: `8sync vpn on`  ·  disconnect: `8sync vpn off`  ·  relays: `8sync vpn list`");
+    ui::info("connect: `ckit vpn on`  ·  disconnect: `ckit vpn off`  ·  relays: `ckit vpn list`");
 }
 
 // ─── vpncmd + network helpers ──────────────────────────────────────────────
@@ -451,7 +451,7 @@ fn vpncmd(args: &[&str]) -> Result<String> {
         .arg("/CMD")
         .args(args)
         .output()
-        .map_err(|e| anyhow!("vpncmd not found — run `8sync vpn install`: {e}"))?;
+        .map_err(|e| anyhow!("vpncmd not found — run `ckit vpn install`: {e}"))?;
     let s = String::from_utf8_lossy(&out.stdout).to_string();
     if !out.status.success() {
         let tail = s.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or("").trim();
@@ -654,13 +654,13 @@ fn trunc(s: &str, n: usize) -> String {
 }
 
 fn print_help() {
-    ui::header("8sync vpn — SoftEther client + VPN Gate");
-    println!("{}", crate::brand::render("  8sync vpn                 status: service · account · egress IP/country"));
-    println!("{}", crate::brand::render("  8sync vpn install         SoftEther engine (softethervpn) + Windows GUI via Wine + dhcpcd + service"));
-    println!("{}", crate::brand::render("  8sync vpn gui             open the Windows VPN Client Manager (Wine) — Windows-style region-switch plugin"));
-    println!("{}", crate::brand::render("  8sync vpn list [CC]       VPN Gate relays by score (optional 2-letter country)"));
-    println!("{}", crate::brand::render("  8sync vpn on [CC|ip]      connect best (or matching) relay + full-tunnel route (the reliable Linux path)"));
-    println!("{}", crate::brand::render("  8sync vpn off             disconnect + restore routes/DNS"));
+    ui::header("ckit vpn — SoftEther client + VPN Gate");
+    println!("{}", crate::brand::render("  ckit vpn                 status: service · account · egress IP/country"));
+    println!("{}", crate::brand::render("  ckit vpn install         SoftEther engine (softethervpn) + Windows GUI via Wine + dhcpcd + service"));
+    println!("{}", crate::brand::render("  ckit vpn gui             open the Windows VPN Client Manager (Wine) — Windows-style region-switch plugin"));
+    println!("{}", crate::brand::render("  ckit vpn list [CC]       VPN Gate relays by score (optional 2-letter country)"));
+    println!("{}", crate::brand::render("  ckit vpn on [CC|ip]      connect best (or matching) relay + full-tunnel route (the reliable Linux path)"));
+    println!("{}", crate::brand::render("  ckit vpn off             disconnect + restore routes/DNS"));
     println!();
     println!("{}", crate::brand::render("  VPN Gate = academic public relays (U. Tsukuba). Volunteer + LOGGED — learning tunnel only."));
 }

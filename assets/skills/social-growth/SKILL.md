@@ -6,7 +6,7 @@ description: >-
 
 # social-growth — chiến dịch truyền thông + tìm khách cho 8 Sync Dev
 
-> **OPT-IN.** Skill này KHÔNG auto-bật. Chỉ dùng khi user bật (`8sync skill add builtin:social-growth`)
+> **OPT-IN.** Skill này KHÔNG auto-bật. Chỉ dùng khi user bật (`ckit skill add builtin:social-growth`)
 > hoặc yêu cầu rõ về social/branding/leads. Khi task chạm tới copy/offer/giá → đọc `assp-skill`. Khi
 > cần "thị trường đang nói gì" → dùng `last30days`. Skill này lo PHẦN PHÂN PHỐI + FUNNEL + ĐO LƯỜNG.
 

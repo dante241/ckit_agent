@@ -1,9 +1,9 @@
-//! `8sync theme` — switch the kitty color palette (live, no restart).
+//! `ckit theme` — switch the kitty color palette (live, no restart).
 //!
 //! Curated dark palettes tuned for wallpaper-overlay readability (AA-contrast
 //! foreground, high tint). Structure (opacity/blur/splits/font) stays in the
-//! managed 8sync.conf; this swaps ONLY the palette fragment
-//! (`8sync-theme.conf`), then SIGUSR1-reloads kitty so the change is instant.
+//! managed ckit.conf; this swaps ONLY the palette fragment
+//! (`ckit-theme.conf`), then SIGUSR1-reloads kitty so the change is instant.
 //!
 //! `hydectl theme set <name>` governs Hyprland/UI; this governs kitty — they
 //! are distinct surfaces and do not collide.
@@ -20,16 +20,16 @@ const DEFAULT_THEME: &str = "tokyo-night";
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync theme                 list palettes (★ = active)
-          8sync theme list            same as above
-          8sync theme set dracula     switch palette + reload kitty (instant)
-          8sync theme show            show the active palette
-          8sync theme show nord       preview a palette without applying
+          ckit theme                 list palettes (★ = active)
+          ckit theme list            same as above
+          ckit theme set dracula     switch palette + reload kitty (instant)
+          ckit theme show            show the active palette
+          ckit theme show nord       preview a palette without applying
 
         NOTES
           Palettes are pure color fragments (background + foreground + 16 ANSI
           colors + cursor + tabs), curated for wallpaper-overlay readability.
-          Structure (transparency, blur, splits, font) lives in 8sync.conf and
+          Structure (transparency, blur, splits, font) lives in ckit.conf and
           is untouched — only colors change.
     "}
 )]
@@ -46,7 +46,7 @@ pub fn run(a: Args) -> Result<()> {
         "set" => {
             let name = a.action.get(1).map(|s| s.as_str()).unwrap_or("");
             if name.is_empty() {
-                bail!("usage: 8sync theme set <name> — see `8sync theme list`");
+                bail!("usage: ckit theme set <name> — see `ckit theme list`");
             }
             set(&env, name)
         }
@@ -77,7 +77,7 @@ pub(crate) fn list_themes() -> Vec<String> {
     v
 }
 
-/// Active theme name from `~/.config/8sync/kitty-theme`. Defaults to
+/// Active theme name from `~/.config/ckit/kitty-theme`. Defaults to
 /// `tokyo-night` when unset or pointing at a removed palette.
 pub(crate) fn active_name(env: &Env) -> String {
     let stored = std::fs::read_to_string(crate::brand::config_dir(&env.home).join("kitty-theme"))
@@ -91,8 +91,8 @@ pub(crate) fn active_name(env: &Env) -> String {
     }
 }
 
-/// Write the active palette to `~/.config/kitty/8sync-theme.conf` and record
-/// its name. Called by `8sync setup --profile terminal` so a fresh deploy
+/// Write the active palette to `~/.config/kitty/ckit-theme.conf` and record
+/// its name. Called by `ckit setup --profile terminal` so a fresh deploy
 /// ships a readable palette alongside the structure config. Returns the name.
 pub(crate) fn deploy(env: &Env) -> Result<String> {
     let name = active_name(env);
@@ -116,7 +116,7 @@ fn list(env: &Env) -> Result<()> {
         let mark = if t == active { "★" } else { " " };
         println!("  {mark} {t}");
     }
-    println!("\n  switch: 8sync theme set <name>     preview: 8sync theme show <name>");
+    println!("\n  switch: ckit theme set <name>     preview: ckit theme show <name>");
     Ok(())
 }
 
@@ -145,7 +145,7 @@ fn show(name: &str) -> Result<()> {
     }
     let body =
         assets::read(&format!("{THEMES_PREFIX}{name}.conf")).context("theme asset missing")?;
-    println!("# 8sync kitty theme: {name}\n\n{body}");
+    println!("# ckit kitty theme: {name}\n\n{body}");
     Ok(())
 }
 

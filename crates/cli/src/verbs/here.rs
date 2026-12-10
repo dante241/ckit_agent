@@ -10,18 +10,18 @@ use crate::{env_detect, ui, verbs::skill};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync .                       seed agents/* context and resume the last omp session (omp --continue)
-          8sync . work                  reopen the session you named with `8sync new work`
-          8sync . --no-advisor          resume without omp's per-turn advisor reviewer
+          ckit .                       seed agents/* context and resume the last omp session (omp --continue)
+          ckit . work                  reopen the session you named with `ckit new work`
+          ckit . --no-advisor          resume without omp's per-turn advisor reviewer
 
         BEHAVIOR
           · Walks up from cwd to find the project root (.git / Cargo.toml / package.json / pyproject.toml / go.mod / deno.json).
           · Detects stack (rust/node/python/nextjs/tauri/react-native/go) and seeds AGENTS.md + agents/{PROJECT,KNOWLEDGE,DECISIONS,PREFERENCES,STATE,NOTES}.md when missing.
           · Re-injects the dynamic skills block in AGENTS.md so omp sees an up-to-date skill list.
           · Execs `omp --continue` in the project root (resumes the latest session). Pass a NAME to reopen that named session (omp --resume <its file>).
-          · To start FRESH instead of resuming, use `8sync new` (optionally `8sync new <name>`).
-          · If omp is missing, drops into the user shell instead (run `8sync setup` to fix).
-          · advisor (per-turn rule/tool reviewer) follows `advisor` in ~/.config/8sync/models.toml (default on); `--no-advisor` turns it off for this launch, `8sync harness model advisor off` turns it off for good.
+          · To start FRESH instead of resuming, use `ckit new` (optionally `ckit new <name>`).
+          · If omp is missing, drops into the user shell instead (run `ckit setup` to fix).
+          · advisor (per-turn rule/tool reviewer) follows `advisor` in ~/.config/ckit/models.toml (default on); `--no-advisor` turns it off for this launch, `ckit harness model advisor off` turns it off for good.
     "}
 )]
 pub struct Args {
@@ -37,17 +37,17 @@ pub struct Args {
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync new                     seed agents/* context and start a FRESH omp session (does NOT resume)
-          8sync new fix-auth            start a fresh session and remember it as 'fix-auth' — reopen later with `8sync . fix-auth`
-          8sync new --no-advisor        fresh session without omp's per-turn advisor reviewer
+          ckit new                     seed agents/* context and start a FRESH omp session (does NOT resume)
+          ckit new fix-auth            start a fresh session and remember it as 'fix-auth' — reopen later with `ckit . fix-auth`
+          ckit new --no-advisor        fresh session without omp's per-turn advisor reviewer
 
         BEHAVIOR
-          · Same seeding as `8sync .` (project root detection, AGENTS.md + agents/* memory, skills block).
+          · Same seeding as `ckit .` (project root detection, AGENTS.md + agents/* memory, skills block).
           · Execs `omp` WITHOUT --continue, so a brand-new session starts instead of resuming the last one.
-          · With a NAME, ckit remembers which session file omp created (in ~/.cache/ckit/named-sessions.json) so `8sync . <name>` reopens exactly it.
+          · With a NAME, ckit remembers which session file omp created (in ~/.cache/ckit/named-sessions.json) so `ckit . <name>` reopens exactly it.
           · Sessions always live in omp's DEFAULT session dir, so they also appear in omp's `/resume` picker (listed by omp's auto-title).
           · omp has no custom-title flag; the NAME is a ckit-side label to reopen by, not the title shown inside omp.
-          · advisor: same as `8sync .` — `--no-advisor` for this launch, `8sync harness model advisor off` for good.
+          · advisor: same as `ckit .` — `--no-advisor` for this launch, `ckit harness model advisor off` for good.
     "}
 )]
 pub struct NewArgs {
@@ -59,21 +59,21 @@ pub struct NewArgs {
     pub no_advisor: bool,
 }
 
-/// `8sync .` — seed + resume (the latest session, or a named bucket).
+/// `ckit .` — seed + resume (the latest session, or a named bucket).
 pub fn run(a: Args) -> Result<()> {
     enter(false, a.name.as_deref(), a.no_advisor)
 }
 
-/// `8sync new` — seed + start a FRESH session (optionally in a named bucket).
+/// `ckit new` — seed + start a FRESH session (optionally in a named bucket).
 pub fn run_new(a: NewArgs) -> Result<()> {
     enter(true, a.name.as_deref(), a.no_advisor)
 }
 
-/// Shared body for `8sync .` (resume) and `8sync new` (fresh). Always uses omp's
-/// DEFAULT session dir so every session — including `8sync new` — shows up in
+/// Shared body for `ckit .` (resume) and `ckit new` (fresh). Always uses omp's
+/// DEFAULT session dir so every session — including `ckit new` — shows up in
 /// omp's own `/resume` picker. `fresh` drops `--continue`; `name` is a ckit-side
 /// label: a fresh named launch records which session file omp created, and
-/// `8sync . <name>` reopens exactly that one (`omp --resume <path>`).
+/// `ckit . <name>` reopens exactly that one (`omp --resume <path>`).
 fn enter(fresh: bool, name: Option<&str>, no_advisor: bool) -> Result<()> {
     let env = env_detect::Env::detect()?;
     let cwd = std::env::current_dir().context("no cwd")?;
@@ -90,7 +90,7 @@ fn enter(fresh: bool, name: Option<&str>, no_advisor: bool) -> Result<()> {
     seed_project_context(&env, &root, &stack)?;
 
     if which::which("omp").is_err() {
-        ui::warn("omp not installed — run `8sync setup` first. Falling back to $SHELL.");
+        ui::warn("omp not installed — run `ckit setup` first. Falling back to $SHELL.");
         let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/sh".to_string());
         let _ = Command::new(&shell).current_dir(&root).status();
         return Ok(());
@@ -135,7 +135,7 @@ fn enter(fresh: bool, name: Option<&str>, no_advisor: bool) -> Result<()> {
     let status = cmd.current_dir(&root).status();
 
     // Fresh + named: record name → the session file omp just created, so a later
-    // `8sync . <name>` reopens exactly it (and it's already visible in /resume).
+    // `ckit . <name>` reopens exactly it (and it's already visible in /resume).
     if fresh {
         if let Some(n) = name {
             if let Some(p) = newest_added(&sessions_root, &before) {
@@ -222,7 +222,7 @@ fn record_named(home: &Path, root: &Path, name: &str, path: &Path) -> Result<()>
 
 /// Scaffold a brand-new project directory headlessly (no omp exec): create the
 /// dir, `git init` (so sweep + project detection recognize it), then seed the
-/// full 8sync context (AGENTS.md + agents memory + injected skills block).
+/// full ckit context (AGENTS.md + agents memory + injected skills block).
 /// Used by the dashboard `POST /api/projects/create`. Idempotent on an existing dir.
 pub(crate) fn scaffold_project(env: &env_detect::Env, root: &Path) -> Result<()> {
     std::fs::create_dir_all(root).with_context(|| format!("create {}", root.display()))?;
@@ -285,11 +285,11 @@ fn seed_project_context(env: &env_detect::Env, root: &Path, stack: &[String]) ->
         let content = format!(
             r#"# AGENTS.md — guidance for AI working in `{name}`
 
-> Managed by **8sync**. AI tooling (omp, claude-code, cursor, opencode) MUST
+> Managed by **ckit**. AI tooling (omp, claude-code, cursor, opencode) MUST
 > read this file at the start of every session.
 
-<!-- 8sync:skills:begin -->
-<!-- 8sync:skills:end -->
+<!-- ckit:skills:begin -->
+<!-- ckit:skills:end -->
 
 ## Stack (auto-detected)
 {stack_lines}
@@ -303,18 +303,18 @@ fn seed_project_context(env: &env_detect::Env, root: &Path, stack: &[String]) ->
 | `agents/DECISIONS.md`   | append-only: quyết định kiến trúc |
 | `agents/PREFERENCES.md` | append-only: user style preferences |
 | `agents/STATE.md`       | việc đang dở, next-step concrete |
-| `agents/NOTES.md`       | quick notes appended via `8sync note` |
+| `agents/NOTES.md`       | quick notes appended via `ckit note` |
 
 Session memory được omp tự quản (retain/recall/auto-compact). Không cần capture tay.
 
 ## Conventions
 
 - Cite code dạng `path/to/file.rs:23-58` hoặc `file.rs:23`.
-- Commit + push + PR qua `8sync ship "msg"` (không git push thô).
-- Screenshot UI / PDF / diff: ưu tiên `8sync shot|pdf-img|diff-img` thay vì
+- Commit + push + PR qua `ckit ship "msg"` (không git push thô).
+- Screenshot UI / PDF / diff: ưu tiên `ckit shot|pdf-img|diff-img` thay vì
   dump text (tiết kiệm token 3-10×).
-- Tìm symbol/file: `8sync find <kw>` (không gọi `rg`/`fd` thô).
-- Ghi nhớ ý tưởng nhanh: `8sync note "..."` (append vào `agents/NOTES.md`).
+- Tìm symbol/file: `ckit find <kw>` (không gọi `rg`/`fd` thô).
+- Ghi nhớ ý tưởng nhanh: `ckit note "..."` (append vào `agents/NOTES.md`).
 "#
         );
         std::fs::write(&agents, crate::brand::render(&content).as_ref())?;
@@ -328,7 +328,7 @@ Session memory được omp tự quản (retain/recall/auto-compact). Không c�
         std::fs::write(
             &project_md,
             format!(
-                "# Project facts\n\n- name: {}\n- stack: {}\n- created_by: 8sync .\n",
+                "# Project facts\n\n- name: {}\n- stack: {}\n- created_by: ckit .\n",
                 root.file_name().and_then(|s| s.to_str()).unwrap_or("project"),
                 stack.join(", ")
             ),
@@ -340,7 +340,7 @@ Session memory được omp tự quản (retain/recall/auto-compact). Không c�
         if !p.exists() {
             std::fs::write(
                 &p,
-                format!("# {} (8sync managed — append-only)\n\n_empty_\n", f.trim_end_matches(".md")),
+                format!("# {} (ckit managed — append-only)\n\n_empty_\n", f.trim_end_matches(".md")),
             )?;
         }
     }

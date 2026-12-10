@@ -6,7 +6,7 @@ use std::path::Path;
 #[folder = "../../assets/"]
 pub struct Assets;
 
-// Embedded `8sync harness web` dashboard (Vite build → web/dist/). Built by
+// Embedded `ckit harness web` dashboard (Vite build → web/dist/). Built by
 // build.rs; if absent, build.rs writes a stub index.html so this still compiles.
 #[derive(RustEmbed)]
 #[folder = "../../web/dist/"]
@@ -74,7 +74,7 @@ pub fn iter_under(prefix: &str) -> Vec<String> {
 /// Deploy every asset under `asset_prefix` into `target_dir`, preserving the
 /// relative subtree. Returns (written, unchanged) counts. Files ending in `.sh`
 /// get mode 0755 on unix. Backups are NOT created (this is intended for skill
-/// trees that are managed entirely by 8sync; users edit local copies, not
+/// trees that are managed entirely by ckit; users edit local copies, not
 /// global ones).
 pub fn install_tree(asset_prefix: &str, target_dir: &Path) -> anyhow::Result<(usize, usize)> {
     use std::fs;

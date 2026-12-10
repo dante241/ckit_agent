@@ -1,9 +1,9 @@
-// 8sync-workflow — gsd-pi-grade omp extension (no core patch).
+// ckit-workflow — gsd-pi-grade omp extension (no core patch).
 //
 // Deploys a model-callable workflow surface that survives omp updates: it lives
 // in omp's config dir (~/.omp/agent/extensions/ global + <root>/.omp/extensions/
 // project) and is auto-loaded by omp's native extension provider (prio 100). The
-// `8sync harness web` Workflow page appends more `registerTool` blocks (exported
+// `ckit harness web` Workflow page appends more `registerTool` blocks (exported
 // workflows) to the project copy of this file.
 //
 // Surface (MVP): durable workflow state across compaction + a status command.
@@ -20,7 +20,7 @@ interface WfState {
   progress?: string;
 }
 
-const CUSTOM_TYPE = "8sync-wf-state";
+const CUSTOM_TYPE = "ckit-wf-state";
 
 // Per-session in-memory state. Rebuilt from the session branch on session_start
 // so it survives compaction (the custom entry persists across the summary).
@@ -28,7 +28,7 @@ let state: WfState = {};
 
 export default function (pi: ExtensionAPI) {
   const { z } = pi.zod;
-  pi.setLabel("8sync workflow (gsd-pi-grade)");
+  pi.setLabel("ckit workflow (gsd-pi-grade)");
 
   pi.on("session_start", async (_event, ctx) => {
     let latest: WfState | undefined;
@@ -46,7 +46,7 @@ export default function (pi: ExtensionAPI) {
     name: "wf_state_get",
     label: "Workflow state get",
     description:
-      "Read the current 8sync-workflow state (goal, slice, progress). Persists across compaction.",
+      "Read the current ckit-workflow state (goal, slice, progress). Persists across compaction.",
     parameters: z.object({}),
     async execute(_toolCallId, _params, _signal, _onUpdate, _ctx) {
       return {
@@ -60,7 +60,7 @@ export default function (pi: ExtensionAPI) {
     name: "wf_state_set",
     label: "Workflow state set",
     description:
-      "Update the 8sync-workflow state (goal/slice/progress). Merges partial fields. Persists across compaction via a custom session entry.",
+      "Update the ckit-workflow state (goal/slice/progress). Merges partial fields. Persists across compaction via a custom session entry.",
     parameters: z.object({
       goal: z.string().optional(),
       slice: z.string().optional(),
@@ -71,7 +71,7 @@ export default function (pi: ExtensionAPI) {
       await pi.appendEntry(CUSTOM_TYPE, state);
       return {
         content: [
-          { type: "text", text: `8sync-workflow state updated: ${JSON.stringify(state)}` },
+          { type: "text", text: `ckit-workflow state updated: ${JSON.stringify(state)}` },
         ],
         details: { state },
       };
@@ -79,10 +79,10 @@ export default function (pi: ExtensionAPI) {
   });
 
   pi.registerCommand("wf", {
-    description: "8sync workflow status — show current goal/slice/progress",
+    description: "ckit workflow status — show current goal/slice/progress",
     handler: async (_args, ctx) => {
       ctx.ui.notify(
-        `8sync-workflow: goal=${state.goal ?? "-"} slice=${state.slice ?? "-"} progress=${state.progress ?? "-"}`,
+        `ckit-workflow: goal=${state.goal ?? "-"} slice=${state.slice ?? "-"} progress=${state.progress ?? "-"}`,
         "info",
       );
     },

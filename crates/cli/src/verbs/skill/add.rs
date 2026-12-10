@@ -1,4 +1,4 @@
-//! `8sync skill add` — install a skill or skill-collection from a spec.
+//! `ckit skill add` — install a skill or skill-collection from a spec.
 //!
 //! Git specs are cloned shallow and every `SKILL.md` they carry is installed
 //! (single-skill repo OR a `skills/<name>/` collection like addyosmani / ponytail).
@@ -27,7 +27,7 @@ pub(crate) fn add_skill(
     global: bool,
 ) -> Result<()> {
     let Some(spec) = spec else {
-        ui::err("usage: 8sync skill add <https URL|gh:owner/repo|path:/abs|builtin:name>");
+        ui::err("usage: ckit skill add <https URL|gh:owner/repo|path:/abs|builtin:name>");
         return Ok(());
     };
     let src = parse_spec(spec)?;
@@ -173,7 +173,7 @@ pub(crate) fn add_skill(
             discover::write_registry(&manifest, &reg)?;
             inject_agents_md(&env.home, root)?;
             ui::info(&crate::brand::render(&format!(
-                "pack loaded from the shared store as an omp extension (.omp/settings.json); `8sync up` refreshes the store for every project (`8sync skill update {}` on demand). New omp sessions pick it up.",
+                "pack loaded from the shared store as an omp extension (.omp/settings.json); `ckit up` refreshes the store for every project (`ckit skill update {}` on demand). New omp sessions pick it up.",
                 name
             )));
             return Ok(());

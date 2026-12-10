@@ -3,13 +3,12 @@
 //! place — the invoked command name, help text, on-disk config/cache namespace,
 //! AGENTS.md sentinels, and deployed-artifact filenames all follow from here.
 //!
-//! Default `CMD == NS == "8sync"` ⇒ every derived string is identical to the
-//! historical hardcoding, so the default build + deploy are byte-for-byte
-//! unchanged (safe cutover). The upstream identity `8-Sync-Dev` and the
-//! `github.com` / `raw.githubusercontent.com` self-update URLs are NEVER
-//! rebranded (renaming them would break `up`/install) — and since the literal
-//! lowercase token `8sync` never appears inside `8-Sync-Dev` or those URLs,
-//! `render` leaves them untouched automatically.
+//! Sources and bundled assets are written in the default brand `ckit`, so the
+//! default build deploys them byte-for-byte. The binary was called `8sync`
+//! before; the `LEGACY_*` constants and `skill::deploy::migrate_namespace` are
+//! the only places that still name it, to migrate machines set up by it. The
+//! upstream identity `8-Sync-Dev` and the 8 Sync Dev product names (`8syncdev`)
+//! are not the CLI brand and are never rebranded.
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
@@ -30,11 +29,21 @@ pub const NS: &str = match option_env!("SC_NS") {
     None => "ckit",
 };
 
-/// The legacy sentinels an older (`8sync`-namespaced) binary wrote into AGENTS.md.
-/// Parsers accept BOTH these and the current [`sentinel_begin`]/[`sentinel_end`]
-/// so a rebranded binary can recognise + migrate existing project files.
+/// The brand the sources and bundled assets are written in; [`render`] maps it to `CMD`/`NS`.
+const SOURCE: &str = "ckit";
+
+/// The sentinels the earlier `8sync` binary wrote into AGENTS.md. Parsers accept
+/// BOTH these and the current [`sentinel_begin`]/[`sentinel_end`] so an existing
+/// project file migrates in place.
 pub const LEGACY_SENTINEL_BEGIN: &str = "<!-- 8sync:skills:begin -->";
 pub const LEGACY_SENTINEL_END: &str = "<!-- 8sync:skills:end -->";
+
+/// The same managed-block marker as written by the earlier `8sync` binary.
+/// Block parsers accept it so existing files are updated in place instead of
+/// gaining a second block.
+pub fn legacy_marker(marker: &str) -> String {
+    marker.replace(SOURCE, "8sync")
+}
 
 /// `<home>/.config/<NS>` — the user-config namespace dir.
 pub fn config_dir(home: &Path) -> PathBuf {
@@ -42,14 +51,13 @@ pub fn config_dir(home: &Path) -> PathBuf {
 }
 
 // NOTE: the `~/.cache/` namespace uses the fixed literal `ckit` (renamed from
-// the old `8sync`). It is NOT derived from NS because the verbatim-deployed
-// engine `.ts` hard-codes `.cache/ckit/engine/` (rendering `.ts` is out of
-// scope) — Rust, the `.ts`, and rendered prose all share the one literal, so
-// the engine ⇄ dashboard state coupling stays intact. `migrate_namespace`
-// moves an existing `~/.cache/8sync` → `~/.cache/ckit` on the first rebranded run.
+// the old `8sync`). It is NOT derived from NS because the deployed engine `.ts`
+// hard-codes `.cache/ckit/engine/` — Rust, the `.ts`, and rendered prose all
+// share the one literal, so the engine ⇄ dashboard state coupling stays intact.
+// `migrate_namespace` moves an existing `~/.cache/8sync` → `~/.cache/ckit`.
 
 /// A deployed-artifact filename/stem: `<NS>-<suffix>` (e.g. `ns_file("engine.ts")`
-/// → `8sync-engine.ts` by default). One definition so the deploy target and the
+/// → `ckit-engine.ts` by default). One definition so the deploy target and the
 /// migration shim that removes the old name agree.
 pub fn ns_file(suffix: &str) -> String {
     format!("{NS}-{suffix}")
@@ -67,33 +75,37 @@ pub fn sentinel_end() -> String {
 }
 
 /// Rebrand command references inside DEPLOYED text/markdown prose (bundled skills,
-/// force-load, APPEND_SYSTEM, AGENTS templates, command `.md`) so the deployed
-/// guidance speaks the active command name. Identity (borrowed, zero-copy) when
-/// the defaults are in effect — the byte-identical safety gate.
+/// APPEND_SYSTEM, AGENTS templates, command `.md`) so the deployed guidance speaks
+/// the active command name. Identity (borrowed, zero-copy) on the default build.
 ///
-/// Ordered, conservative staged replacement (order matters): `8sync-<w>` →
-/// `<NS>-<w>` (filenames) · `8sync:` → `<NS>:` (sentinels) · `8sync/` → `<NS>/`
-/// (paths) · `8sync.` → `<NS>.` (e.g. `8sync.conf`) · remaining bare `8sync` →
-/// `<CMD>` (command tokens). `8-Sync-Dev` and http(s) URLs contain no lowercase
-/// `8sync` token, so they are never rewritten. The bundled skill directory
-/// `8sync-cli` is a FIXED identifier (not the on-disk namespace) and is
-/// protected so its path/name survives. NEVER call this on `.ts`/binary
-/// assets — only on human-readable prose.
+/// Ordered, conservative staged replacement (order matters): `ckit-<w>` →
+/// `<NS>-<w>` (filenames) · `ckit:` → `<NS>:` (sentinels) · `ckit/` → `<NS>/`
+/// (paths) · `ckit.` → `<NS>.` (e.g. `ckit.conf`) · remaining bare `ckit` →
+/// `<CMD>` (command tokens). Fixed identifiers that only look like the brand are
+/// guarded: the bundled `ckit-cli` skill dir, the `.cache/ckit` literal (see the
+/// note above) and the `ckit_agent` repository name in install URLs.
 pub fn render(s: &str) -> Cow<'_, str> {
-    if CMD == "8sync" && NS == "8sync" {
+    if CMD == SOURCE && NS == SOURCE {
         return Cow::Borrowed(s);
     }
-    // Guard the one fixed identifier the staged rules would otherwise rewrite
-    // (NUL never occurs in these text assets): the bundled `8sync-cli` skill
-    // dir, whose name is fixed and must survive the rename.
-    const GUARD_CLI: &str = "\u{0}cli\u{0}";
-    let out = s
-        .replace("8sync-cli", GUARD_CLI)
-        .replace("8sync-", &format!("{NS}-"))
-        .replace("8sync:", &format!("{NS}:"))
-        .replace("8sync/", &format!("{NS}/"))
-        .replace("8sync.", &format!("{NS}."))
-        .replace("8sync", CMD)
-        .replace(GUARD_CLI, "8sync-cli");
+    // NUL never occurs in these text assets, so it cannot collide with real text.
+    const GUARDS: [(&str, &str); 3] = [
+        ("ckit-cli", "\u{0}cli\u{0}"),
+        (".cache/ckit", "\u{0}cache\u{0}"),
+        ("ckit_agent", "\u{0}repo\u{0}"),
+    ];
+    let mut out = s.to_string();
+    for (id, guard) in GUARDS {
+        out = out.replace(id, guard);
+    }
+    out = out
+        .replace("ckit-", &format!("{NS}-"))
+        .replace("ckit:", &format!("{NS}:"))
+        .replace("ckit/", &format!("{NS}/"))
+        .replace("ckit.", &format!("{NS}."))
+        .replace("ckit", CMD);
+    for (id, guard) in GUARDS {
+        out = out.replace(guard, id);
+    }
     Cow::Owned(out)
 }

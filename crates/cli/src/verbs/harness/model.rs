@@ -1,21 +1,21 @@
-//! `8sync harness model` — view / edit the adaptive-model config.
+//! `ckit harness model` — view / edit the adaptive-model config.
 //!
 //! Two layers, one command:
-//!   • `~/.config/8sync/models.toml` — 8sync's own per-task routing (which model
-//!     `8sync ai`/`8sync .`/`/auto` steer omp toward).
+//!   • `~/.config/ckit/models.toml` — ckit's own per-task routing (which model
+//!     `ckit ai`/`ckit .`/`/auto` steer omp toward).
 //!   • `~/.omp/agent/config.yml` `modelRoles` — omp's OWN role routing (the
 //!     `/model` picker: default·smol·slow·vision·plan·designer·commit·tiny·task·
 //!     advisor + `task.agentModelOverrides.reviewer`). This is what actually
 //!     drives every omp session.
 //!
-//! The **combo preset** `8sync harness model <strong>+<cheap>` (e.g.
+//! The **combo preset** `ckit harness model <strong>+<cheap>` (e.g.
 //! `claude+glm`, or `model=claude+glm`) sets ALL roles across two providers in
 //! one shot — the optimal split: the cheap model does the mechanical bulk
 //! (default/task/smol/tiny/commit/advisor), the strong model does the thinking
 //! (vision/slow high · plan/designer/reviewer xhigh). Keeps both layers in sync.
 //!
-//! **Presets** `8sync harness model save <name>` / `use <name>` snapshot and
-//! restore the whole `modelRoles` block (`~/.config/8sync/model-presets/`), so
+//! **Presets** `ckit harness model save <name>` / `use <name>` snapshot and
+//! restore the whole `modelRoles` block (`~/.config/ckit/model-presets/`), so
 //! switching between hand-tuned role sets is one command.
 use anyhow::Result;
 
@@ -50,7 +50,7 @@ pub(crate) fn harness_model(env: &env_detect::Env, args: &[String]) -> Result<()
         };
         set_advisor_toml(&path, on)?;
         ui::ok(&format!("advisor = {on} → {}", path.display()));
-        ui::info("takes effect on the next `8sync .`/`8sync new`/`8sync ai` launch (restart running omp sessions).");
+        ui::info("takes effect on the next `ckit .`/`ckit new`/`ckit ai` launch (restart running omp sessions).");
         return Ok(());
     }
 
@@ -66,29 +66,29 @@ pub(crate) fn harness_model(env: &env_detect::Env, args: &[String]) -> Result<()
         };
     }
 
-    // Set mode: `harness model <key> <value>` (single 8sync-routing key).
+    // Set mode: `harness model <key> <value>` (single ckit-routing key).
     if args.len() >= 2 {
         let key = args[0].trim().to_string();
         let val = args[1..].join(" ").trim().to_string();
         let section = if ROLE_KEYS.contains(&key.as_str()) { "roles" } else { "tasks" };
         set_model_toml(&path, section, &key, &val)?;
         ui::ok(&format!("set [{}].{} = \"{}\" → {}", section, key, val, path.display()));
-        ui::info("re-run `8sync harness model` to view; takes effect on the next `8sync ai`/`8sync .`/`/auto`.");
+        ui::info("re-run `ckit harness model` to view; takes effect on the next `ckit ai`/`ckit .`/`/auto`.");
         return Ok(());
     }
 
     // View mode.
-    ui::header("8sync harness model — adaptive model routing");
+    ui::header("ckit harness model — adaptive model routing");
     let cfg = crate::models::ModelConfig::load();
     let shown = |s: &str| if s.is_empty() { "(omp default)".to_string() } else { s.to_string() };
-    println!("  8sync config: {}", path.display());
+    println!("  ckit config: {}", path.display());
     println!(
         "  advisor = {}  (omp --advisor per-turn reviewer; `{} harness model advisor on|off`)",
         if cfg.advisor { "on" } else { "off" },
         crate::brand::CMD
     );
     println!();
-    println!("  [roles]  (8sync → omp --plan/--smol/--slow + main)");
+    println!("  [roles]  (ckit → omp --plan/--smol/--slow + main)");
     println!("   default = {}", shown(&cfg.roles.default));
     println!("   plan    = {}", shown(&cfg.roles.plan));
     println!("   smol    = {}", shown(&cfg.roles.smol));
@@ -106,17 +106,17 @@ pub(crate) fn harness_model(env: &env_detect::Env, args: &[String]) -> Result<()
     print_omp_roles(&omp_cfg);
     let presets = preset_names(&crate::brand::config_dir(&env.home).join("model-presets"));
     ui::info(&format!(
-        "presets: 8sync harness model save <name> | use <name>   (saved: {})",
+        "presets: ckit harness model save <name> | use <name>   (saved: {})",
         if presets.is_empty() { "none".to_string() } else { presets.join(", ") }
     ));
-    ui::info("combo: 8sync harness model claude+glm   (set ALL omp roles: opus=thinking, glm=mechanical)");
+    ui::info("combo: ckit harness model claude+glm   (set ALL omp roles: opus=thinking, glm=mechanical)");
     ui::info("aliases: claude|opus → anthropic/claude-opus-4-8 · sonnet → sonnet-5 · glm|zai → zai/glm-5.2");
-    ui::info("one role: 8sync harness model <default|plan|smol|slow | review|debug|code|trivial> <model>");
-    ui::info("advisor:  8sync harness model advisor on|off");
+    ui::info("one role: ckit harness model <default|plan|smol|slow | review|debug|code|trivial> <model>");
+    ui::info("advisor:  ckit harness model advisor on|off");
     Ok(())
 }
 
-/// Apply a two-model preset across every omp role + the 8sync routing layer.
+/// Apply a two-model preset across every omp role + the ckit routing layer.
 /// `combo` = `<strong>+<cheap>` (e.g. `claude+glm`). Strong carries the thinking
 /// roles (xhigh on plan/designer/reviewer); cheap carries the mechanical bulk.
 fn apply_combo(toml_path: &std::path::Path, omp_cfg: &std::path::Path, combo: &str) -> Result<()> {
@@ -144,7 +144,7 @@ fn apply_combo(toml_path: &std::path::Path, omp_cfg: &std::path::Path, combo: &s
     let reviewer = format!("{strong}:xhigh");
     apply_omp_roles(omp_cfg, &roles, &reviewer)?;
 
-    // Keep 8sync's own routing (models.toml) consistent with the split.
+    // Keep ckit's own routing (models.toml) consistent with the split.
     let (s, c) = (short_name(&strong), short_name(&cheap));
     for (k, v) in [("default", &c), ("plan", &s), ("smol", &c), ("slow", &s)] {
         set_model_toml(toml_path, "roles", k, v)?;
@@ -161,12 +161,12 @@ fn apply_combo(toml_path: &std::path::Path, omp_cfg: &std::path::Path, combo: &s
     }
     println!("   {:<9} = {}   (task.agentModelOverrides)", "reviewer", reviewer);
     println!();
-    println!("  8sync routing → {}", toml_path.display());
+    println!("  ckit routing → {}", toml_path.display());
     println!("   roles: default={c} plan={s} smol={c} slow={s}");
     println!("   tasks: plan/review/debug={s} · code/trivial={c}");
     println!();
-    ui::info("takes effect on the NEXT omp session (start a new `8sync ai`/`8sync .`).");
-    ui::info("tweak one role: 8sync harness model plan <model>  ·  view: 8sync harness model");
+    ui::info("takes effect on the NEXT omp session (start a new `ckit ai`/`ckit .`).");
+    ui::info("tweak one role: ckit harness model plan <model>  ·  view: ckit harness model");
     Ok(())
 }
 
@@ -185,7 +185,7 @@ fn resolve_alias(tok: &str) -> String {
     }
 }
 
-/// Short label for the 8sync models.toml layer (omp resolves it fuzzily).
+/// Short label for the ckit models.toml layer (omp resolves it fuzzily).
 fn short_name(id: &str) -> String {
     let low = id.to_ascii_lowercase();
     for k in ["opus", "sonnet", "haiku", "glm"] {
@@ -265,7 +265,7 @@ fn save_preset(dir: &std::path::Path, omp_cfg: &std::path::Path, name: &str) -> 
     std::fs::create_dir_all(dir)?;
     write_lines(&path, &lines[r])?;
     ui::ok(&format!("saved preset `{name}` → {}", path.display()));
-    ui::info(&format!("restore: 8sync harness model use {name}   ·   the file is plain YAML, edit it freely"));
+    ui::info(&format!("restore: ckit harness model use {name}   ·   the file is plain YAML, edit it freely"));
     Ok(())
 }
 
@@ -309,7 +309,7 @@ fn use_preset(dir: &std::path::Path, omp_cfg: &std::path::Path, name: &str) -> R
     ui::ok(&format!("applied preset `{name}`"));
     println!();
     print_omp_roles(omp_cfg);
-    ui::info("takes effect on the NEXT omp session (start a new `8sync ai`/`8sync .`).");
+    ui::info("takes effect on the NEXT omp session (start a new `ckit ai`/`ckit .`).");
     Ok(())
 }
 

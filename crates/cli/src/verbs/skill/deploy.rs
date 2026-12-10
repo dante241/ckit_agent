@@ -1,5 +1,5 @@
 //! Bundled-skill deployment (embedded assets → ~/.omp/skills) and codegraph
-//! bootstrap. The building blocks `8sync harness init` composes.
+//! bootstrap. The building blocks `ckit harness init` composes.
 use anyhow::Result;
 use std::path::Path;
 use std::process::Command;
@@ -9,14 +9,14 @@ use crate::{assets, env_detect, ui};
 /// Every bundled skill: (asset prefix, deployed dir under `~/.omp/skills/`).
 /// Always-on first (read order), then on-demand specialists. Encore/full-flow
 /// are on-demand + tech-gated. Global-only: never copied into a project.
-pub(crate) const BUNDLED: [(&str, &str); 17] = [
+pub(crate) const BUNDLED: [(&str, &str); 18] = [
     ("skills/codegraph",               "codegraph"),
     ("skills/karpathy",                "karpathy-guidelines"),
     ("skills/ponytail",                "ponytail"),
     ("skills/assp-skill",              "assp-skill"),
     ("skills/impeccable",              "impeccable"),
     ("skills/taste-skill",             "taste-skill"),
-    ("skills/8sync-cli",               "8sync-cli"),
+    ("skills/ckit-cli",               "ckit-cli"),
     ("skills/image-routing",           "image-routing"),
     ("skills/locate-anything",         "locate-anything"),
     ("skills/code-review-and-quality", "code-review-and-quality"),
@@ -27,6 +27,7 @@ pub(crate) const BUNDLED: [(&str, &str); 17] = [
     ("skills/last30days",              "last30days"),
     ("skills/token-bench",             "token-bench"),
     ("skills/feature",                 "feature"),
+    ("skills/ui-fidelity",             "ui-fidelity"),
 ];
 
 /// Deployed dir name for builtin asset `skills/<asset>` (e.g. `karpathy` →
@@ -100,18 +101,31 @@ pub(crate) fn remove_project_skill_copies(root: &Path) {
     }
 }
 
-/// Clean cutover for machines that installed an earlier 8sync: remove retired
-/// artifacts. `/gs` command + skill (superseded by `/auto`) and the legacy `cook`
-/// *skill* (superseded by the `/cook` *command*). Idempotent no-op when absent.
+/// Clean cutover for machines that installed an earlier ckit: remove retired
+/// artifacts. `/gs` command + skill (superseded by `/auto`), the legacy `cook`
+/// *skill* (superseded by the `/cook` *command*) and the `8sync-cli` skill
+/// (renamed `ckit-cli`). Idempotent no-op when absent.
 pub(crate) fn cleanup_legacy_gs(home: &Path, root: Option<&Path>) {
     let _ = std::fs::remove_file(home.join(".omp/agent/commands/gs.md"));
     let _ = std::fs::remove_dir_all(home.join(".omp/skills/gs"));
     let _ = std::fs::remove_dir_all(home.join(".omp/skills/cook"));
+    let _ = std::fs::remove_dir_all(home.join(".omp/skills/8sync-cli"));
+    rename_registry_entry(&crate::brand::config_dir(home).join("skills.toml"));
     if let Some(r) = root {
         let _ = std::fs::remove_file(r.join(".omp/commands/gs.md"));
         let _ = std::fs::remove_dir_all(r.join(".omp/skills/gs"));
         let _ = std::fs::remove_dir_all(r.join("su-code/skills/gs")); // pre-rename legacy location
         let _ = std::fs::remove_dir_all(r.join(".omp/skills/cook")); // superseded by /cook command
+        let _ = std::fs::remove_dir_all(r.join(".omp/skills/8sync-cli"));
+        rename_registry_entry(&r.join("agents/skills.toml"));
+    }
+}
+
+/// Point a skills.toml entry for the old `8sync-cli` skill at `ckit-cli`.
+fn rename_registry_entry(path: &Path) {
+    let Ok(body) = std::fs::read_to_string(path) else { return };
+    if body.contains("8sync-cli") {
+        let _ = std::fs::write(path, body.replace("8sync-cli", "ckit-cli"));
     }
 }
 
@@ -261,10 +275,10 @@ pub(crate) fn mcp_opted_out(home: &Path, name: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// MCP servers `harness` registers only on request (`8sync harness mcp <name> on`).
+/// MCP servers `harness` registers only on request (`ckit harness mcp <name> on`).
 pub(crate) const OPTIONAL_MCPS: [&str; 2] = ["codebase-memory-mcp", "serena"];
 
-/// Optional servers the user switched on: `enabled = [...]` in `~/.config/8sync/mcp.toml`.
+/// Optional servers the user switched on: `enabled = [...]` in `~/.config/ckit/mcp.toml`.
 fn mcp_optins(home: &Path) -> Vec<String> {
     std::fs::read_to_string(crate::brand::config_dir(home).join("mcp.toml"))
         .ok()
@@ -333,7 +347,7 @@ pub(crate) fn ensure_codebase_memory_mcp(env: &env_detect::Env) -> Result<()> {
         ui::skip("codebase-memory-mcp", &format!("present ({})", v));
     }
     if !mcp_opted_in(&env.home, "codebase-memory-mcp") {
-        ui::skip("codebase-memory-mcp MCP", "off by default — `8sync harness mcp codebase-memory-mcp on` registers it");
+        ui::skip("codebase-memory-mcp MCP", "off by default — `ckit harness mcp codebase-memory-mcp on` registers it");
         return retire_default_mcp(&env.home, "codebase-memory-mcp", &[stdio_entry("codebase-memory-mcp", &[], &[])]);
     }
     // Only register when the binary actually resolved — otherwise omp would get
@@ -456,7 +470,7 @@ fn retire_default_mcp(home: &Path, name: &str, written: &[serde_json::Value]) ->
     smap.remove(name);
     std::fs::write(&mcp_path, serde_json::to_string_pretty(&root)?)?;
     ui::warn(&format!(
-        "removed `{name}` from omp mcp.json — off by default (old file: mcp.json.bak); `8sync harness mcp {name} on` registers it again"
+        "removed `{name}` from omp mcp.json — off by default (old file: mcp.json.bak); `ckit harness mcp {name} on` registers it again"
     ));
     Ok(())
 }
@@ -716,7 +730,7 @@ pub(crate) fn ensure_serena_mcp(env: &env_detect::Env) -> Result<()> {
         return deregister_omp_mcp(&env.home, "serena");
     }
     if !mcp_opted_in(&env.home, "serena") {
-        ui::skip("serena MCP", "off by default — `8sync harness mcp serena on` registers it");
+        ui::skip("serena MCP", "off by default — `ckit harness mcp serena on` registers it");
         let mut written = vec![stdio_entry("uvx", &SERENA_ARGS, &SERENA_ENV)];
         written.extend(SERENA_LEGACY_ARGS.iter().map(|a| stdio_entry("uvx", a, &[])));
         return retire_default_mcp(&env.home, "serena", &written);
@@ -742,7 +756,7 @@ pub(crate) fn deregister_retired_mcps(home: &Path) -> Result<()> {
     deregister_omp_mcp(home, "headroom")
 }
 
-/// Exact tool catalogs for the MCP servers `8sync harness` auto-registers.
+/// Exact tool catalogs for the MCP servers `ckit harness` auto-registers.
 /// Static (spawning each server just to list tools would slow every `harness`
 /// run) but kept in sync with the pinned tool sets this harness installs —
 /// this is what `ensure_omp_capabilities_snapshot` embeds verbatim so the
@@ -804,7 +818,7 @@ fn known_mcp_tool_catalog(server: &str) -> &'static [(&'static str, &'static str
 /// Capture a manifest of omp's LIVE capability surface (version + key flags +
 /// registered MCP servers + installed skills) to `~/.omp/capabilities.md` so the
 /// agent (and `doctor`) know what omp actually offers this session — refreshed
-/// every `8sync harness` run. This is the "read omp's README on every update"
+/// every `ckit harness` run. This is the "read omp's README on every update"
 /// step: omp is a binary, so we discover its surface from `omp --help` + the
 /// config dirs. Surfaces the high-value flags the harness wants maximised:
 /// `--advisor`, `--thinking`, `inspect_image`, the `--smol`/`--slow`/`--plan`
@@ -881,11 +895,11 @@ pub(crate) fn ensure_omp_capabilities_snapshot(home: &Path) -> Result<()> {
     let mut out = String::new();
     out.push_str("# omp capabilities snapshot\n\n");
     out.push_str(&format!(
-        "Captured by `8sync harness`. omp version: **{}**\n\n",
+        "Captured by `ckit harness`. omp version: **{}**\n\n",
         omp_ver.trim()
     ));
     out.push_str(
-        "Refreshed every `8sync harness` run (omp self-updates via `omp update`). \
+        "Refreshed every `ckit harness` run (omp self-updates via `omp update`). \
          This file is the GROUND TRUTH for exact tool names/params — call these, \
          never guess or invent a tool name.\n\n",
     );
@@ -906,7 +920,7 @@ pub(crate) fn ensure_omp_capabilities_snapshot(home: &Path) -> Result<()> {
     out.push_str(
         "\n## Modality routing (token discipline)\n\n\
          Read STRUCTURE as an image, PRECISE things as text. Vision models (Opus-class): \
-         render a codegraph / diagram / dashboard / big PDF with `8sync shot`/`pdf-img` and \
+         render a codegraph / diagram / dashboard / big PDF with `ckit shot`/`pdf-img` and \
          read the image (modality-fit — structure beats its adjacency-list text). NEVER \
          image-ify source code / exact config / line-numbered data — text is cheaper AND \
          lossless (Claude bills images per 28x28 patch, pay-per-pixel; the 10x/90% figure \
@@ -948,11 +962,11 @@ pub(crate) fn ensure_omp_capabilities_snapshot(home: &Path) -> Result<()> {
     }
     // Local GGUF models (mistral.rs → omp providers), if any are registered.
     let reg_raw =
-        std::fs::read_to_string(home.join(".config/8sync/local-models.tsv")).unwrap_or_default();
+        std::fs::read_to_string(home.join(".config/ckit/local-models.tsv")).unwrap_or_default();
     let locals: Vec<&str> = reg_raw.lines().filter(|l| !l.trim().is_empty()).collect();
     if !locals.is_empty() {
         out.push_str("\n## Local GGUF models (mistral.rs → omp)\n\n");
-        out.push_str("On-device GGUF models served by mistral.rs (Rust, memory-safe) and registered as omp providers. Use like any model: `8sync ai --model local/<name>`. Manage: `8sync harness add-local-model list|rm`.\n\n");
+        out.push_str("On-device GGUF models served by mistral.rs (Rust, memory-safe) and registered as omp providers. Use like any model: `ckit ai --model local/<name>`. Manage: `ckit harness add-local-model list|rm`.\n\n");
         for l in &locals {
             let mut it = l.splitn(3, '\t');
             let name = it.next().unwrap_or("").trim();
@@ -1009,7 +1023,7 @@ pub(crate) fn ensure_feynman_cli() {
     }
 }
 
-/// Deploy the `8sync-workflow` omp extension — a gsd-pi-grade surface that
+/// Deploy the `ckit-workflow` omp extension — a gsd-pi-grade surface that
 /// registers model-callable workflow tools (wf_state_get/set, persisted across
 /// compaction via a custom session entry) + a `/wf` status command + a
 /// session_start state-restore handler. Lives in omp's global config dir
@@ -1017,7 +1031,7 @@ pub(crate) fn ensure_feynman_cli() {
 /// safe. With `root`, a stale project copy is removed (global-only). Exported
 /// workflows (`harness web`) are separate `<root>/.omp/extensions/<name>.ts` files.
 pub(crate) fn ensure_workflow_extension(home: &Path, root: Option<&Path>) -> Result<()> {
-    let Some(body) = assets::read("extensions/8sync-workflow.ts") else {
+    let Some(body) = assets::read("extensions/ckit-workflow.ts") else {
         return Ok(());
     };
     let global = home.join(".omp/agent/extensions").join(crate::brand::ns_file("workflow.ts"));
@@ -1027,7 +1041,7 @@ pub(crate) fn ensure_workflow_extension(home: &Path, root: Option<&Path>) -> Res
     let changed = std::fs::read_to_string(&global).map(|s| s != body).unwrap_or(true);
     std::fs::write(&global, &body)?;
     if changed {
-        ui::ok(&format!("8sync-workflow extension → {}", global.display()));
+        ui::ok(&format!("ckit-workflow extension → {}", global.display()));
     }
     if let Some(r) = root {
         remove_project_copy(r, &format!(".omp/extensions/{}", crate::brand::ns_file("workflow.ts")));
@@ -1064,7 +1078,7 @@ fn deploy_omp_pair(
     Ok(())
 }
 
-/// Deploy the gsd-pi-style automation engine — the `8sync-engine` omp extension
+/// Deploy the gsd-pi-style automation engine — the `ckit-engine` omp extension
 /// (durable slice/task state machine + code-enforced verify-retry gate + git
 /// worktree tools) and its `/auto` orchestration command. 100% on omp core (config
 /// dirs only, never patches omp) so updates stay safe. Mirrors the workflow ext.
@@ -1073,10 +1087,10 @@ pub(crate) fn ensure_engine(home: &Path, root: Option<&Path>) -> Result<()> {
     deploy_omp_pair(
         home,
         root,
-        "extensions/8sync-engine.ts",
+        "extensions/ckit-engine.ts",
         &format!(".omp/agent/extensions/{eng}"),
         &format!(".omp/extensions/{eng}"),
-        "8sync-engine extension",
+        "ckit-engine extension",
     )?;
     deploy_omp_pair(
         home,
@@ -1209,6 +1223,10 @@ pub(crate) fn migrate_namespace(home: &Path) {
             &cfg.join("kitty").join("8sync.conf"),
             &cfg.join("kitty").join(format!("{}.conf", crate::brand::NS)),
         );
+        rename_if_new_absent(
+            &cfg.join("fish/conf.d/8sync-browser.fish"),
+            &cfg.join("fish/conf.d/ckit-browser.fish"),
+        );
         // 3. Old systemd user timer (the NS-named unit installs on next `up --timer`).
         let unit_dir = cfg.join("systemd/user");
         if unit_dir.join("8sync-harness-up.timer").exists() {
@@ -1217,6 +1235,24 @@ pub(crate) fn migrate_namespace(home: &Path) {
                 .status();
             let _ = std::fs::remove_file(unit_dir.join("8sync-harness-up.service"));
             let _ = std::fs::remove_file(unit_dir.join("8sync-harness-up.timer"));
+        }
+        // Local-model services (`8sync-llm-<name>.service`): rename to the
+        // `ckit-llm-` name `harness local-model` manages, keeping them enabled.
+        for entry in std::fs::read_dir(&unit_dir).into_iter().flatten().flatten() {
+            let old = entry.file_name().to_string_lossy().into_owned();
+            let Some(rest) = old.strip_prefix("8sync-llm-") else { continue };
+            let new = format!("ckit-llm-{rest}");
+            if unit_dir.join(&new).exists() {
+                continue;
+            }
+            let systemctl = |args: &[&str]| {
+                let _ = std::process::Command::new("systemctl").arg("--user").args(args).output();
+            };
+            systemctl(&["disable", "--now", &old]);
+            if std::fs::rename(entry.path(), unit_dir.join(&new)).is_ok() {
+                systemctl(&["daemon-reload"]);
+                systemctl(&["enable", "--now", &new]);
+            }
         }
     }
     // Cache namespace: ~/.cache/8sync → ~/.cache/ckit (whole-dir rename — the

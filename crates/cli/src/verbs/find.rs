@@ -8,17 +8,17 @@ use crate::ui;
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync find useAuth                    grep for `useAuth`, preview matches in fzf, open at file:line
-          8sync find \"fn main\"                  pattern with whitespace — quote it
-          8sync find --files login              search FILENAMES (fd) instead of content
-          8sync find -f config                  short form of --files
-          8sync find --type rs Result           limit search to .rs files (also: ts, py, go, md, ...)
-          8sync find -t ts useState             TypeScript-only content search
-          8sync find --no-open Result           print matches, do NOT open the editor
+          ckit find useAuth                    grep for `useAuth`, preview matches in fzf, open at file:line
+          ckit find \"fn main\"                  pattern with whitespace — quote it
+          ckit find --files login              search FILENAMES (fd) instead of content
+          ckit find -f config                  short form of --files
+          ckit find --type rs Result           limit search to .rs files (also: ts, py, go, md, ...)
+          ckit find -t ts useState             TypeScript-only content search
+          ckit find --no-open Result           print matches, do NOT open the editor
 
         EDITOR
           Honors $EDITOR / $VISUAL first; falls back to hx, then vi.
-          To force helix:  EDITOR=hx 8sync find ...
+          To force helix:  EDITOR=hx ckit find ...
 
         REQUIREMENTS
           · ripgrep (rg) for content search.
@@ -46,7 +46,7 @@ pub struct Args {
 
 pub fn run(a: Args) -> Result<()> {
     if a.query.is_empty() {
-        ui::warn("usage: 8sync find <keyword>  (try -h)");
+        ui::warn("usage: ckit find <keyword>  (try -h)");
         return Ok(());
     }
     let q = a.query.join(" ");
@@ -117,7 +117,7 @@ fn pipe_to_fzf_then_open(stdout: &str) -> Result<()> {
     let mut child = Command::new("fzf")
         .args([
             "--ansi",
-            "--prompt=8sync find > ",
+            "--prompt=ckit find > ",
             "--height=50%",
             "--reverse",
             "--delimiter=:",

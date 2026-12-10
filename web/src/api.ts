@@ -1,4 +1,4 @@
-// Typed fetch wrappers for the 8sync harness web API. No `any` — every response
+// Typed fetch wrappers for the ckit harness web API. No `any` — every response
 // is typed so the UI consumes a known shape.
 //
 // The backend serves an embedded SPA, so an unmatched /api/* path returns the

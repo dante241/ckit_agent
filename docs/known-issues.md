@@ -2,13 +2,13 @@
 
 ## Desktop install removed
 
-`8sync` is a **coding harness** — it no longer installs or manages a desktop
-environment. The Caelestia integration (`8sync setup --caelestia`,
+`ckit` is a **coding harness** — it no longer installs or manages a desktop
+environment. The Caelestia integration (`ckit setup --caelestia`,
 `--caelestia=rollback`, and `scripts/install-caelestia.sh`) was **removed**.
 Install Hyprland / Caelestia / HyDE directly from their own upstreams.
 
-If a machine still has a Caelestia install that `8sync` set up under an older
-version, it keeps working — `8sync` simply no longer touches it. To remove it
+If a machine still has a Caelestia install that `ckit` set up under an older
+version, it keeps working — `ckit` simply no longer touches it. To remove it
 manually:
 
 ```sh
@@ -19,14 +19,14 @@ rm -rf ~/.local/share/caelestia
 sudo pacman -Rns caelestia-meta quickshell   # only if you want the pkgs gone
 ```
 
-## Fresh install (no 8sync yet)
+## Fresh install (no ckit yet)
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/8-Sync-Dev/su-code/main/install.sh | sh \
-  && 8sync setup
+  && ckit setup
 ```
 
-## What `8sync setup` does now
+## What `ckit setup` does now
 
 - **Stage A** (always): harness — `github-cli`, `omp`, `paru`, `codegraph`,
   PATH bootstrap (bash/zsh/fish), configs + skills.

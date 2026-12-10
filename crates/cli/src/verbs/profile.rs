@@ -7,7 +7,7 @@
 // Profiles can `extend` other profiles to form bundles.
 //
 // Built-in profiles live in `assets/profiles/*.toml` (embedded).
-// User profiles live in `~/.config/8sync/profiles/*.toml` (override).
+// User profiles live in `~/.config/ckit/profiles/*.toml` (override).
 
 use anyhow::{anyhow, Context, Result};
 use serde::Deserialize;

@@ -1,4 +1,4 @@
-//! `8sync harness compaction [pct|tokens]` — view or set omp's auto-compaction threshold
+//! `ckit harness compaction [pct|tokens]` — view or set omp's auto-compaction threshold
 //! in `~/.omp/agent/config.yml`. omp honours `compaction.thresholdTokens` over
 //! `compaction.thresholdPercent`, so both are shown. `N` (1..=95, `%` optional) sets the
 //! percent and drops `thresholdTokens` (else the percent has no effect); `300k` or a
@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::ui;
 
 pub(crate) fn harness_compaction(home: &Path, value: Option<&str>) -> Result<()> {
-    ui::header("8sync harness compaction");
+    ui::header("ckit harness compaction");
     let cfg = home.join(".omp/agent/config.yml");
 
     let Some(raw) = value else {
@@ -21,7 +21,7 @@ pub(crate) fn harness_compaction(home: &Path, value: Option<&str>) -> Result<()>
                 "compaction.thresholdPercent = {p} — omp auto-compacts at {p}% of the context window"
             )),
             (None, None) => ui::info(
-                "no compaction threshold set — omp uses its default; set it with `8sync harness compaction 50` or `300k`",
+                "no compaction threshold set — omp uses its default; set it with `ckit harness compaction 50` or `300k`",
             ),
         }
         return Ok(());
@@ -70,7 +70,7 @@ fn current(cfg: &Path, key: &str) -> Option<u64> {
 
 /// Ensure `compaction.thresholdPercent` HAS a value — write `pct` only when the
 /// key is absent (never override a user's explicit setting). Used by
-/// `8sync harness global` as the Anthropic token-optimizer default (50%).
+/// `ckit harness global` as the Anthropic token-optimizer default (50%).
 pub(crate) fn ensure_threshold_default(home: &Path, pct: u64) -> Result<()> {
     let cfg = home.join(".omp/agent/config.yml");
     if current(&cfg, PERCENT).is_some() || current(&cfg, TOKENS).is_some() {

@@ -1,4 +1,4 @@
-//! `8sync harness global` — ONE key that applies the omp operating rules
+//! `ckit harness global` — ONE key that applies the omp operating rules
 //! MACHINE-WIDE, so every project that runs omp gets them (no per-project run
 //! needed for the rule layer):
 //!   ~/.omp/skills                          → skill library (one dir per skill, read every session)
@@ -21,8 +21,8 @@ use super::memory::{seed_gitleaks_hook, seed_harness_memory};
 use crate::verbs::skill::{deploy, discover, inject_agents_md, update};
 use crate::{env_detect, ui};
 
-/// The global (machine-wide) layer, shared by bare `8sync harness` and
-/// `8sync harness global`: master force-load + bundled skills + codegraph binary
+/// The global (machine-wide) layer, shared by bare `ckit harness` and
+/// `ckit harness global`: master force-load + bundled skills + codegraph binary
 /// + MCP servers + omp memory config/recall hook + APPEND_SYSTEM directives +
 /// capabilities snapshot + external packs + layout normalization. Idempotent.
 pub(crate) fn global_pass(env: &env_detect::Env) -> Result<()> {
@@ -59,7 +59,7 @@ pub(crate) fn harness_global(
     pull: bool,
     force: bool,
 ) -> Result<()> {
-    ui::header("8sync harness global");
+    ui::header("ckit harness global");
 
     // 1. Machine-wide rule layer (~/.omp) — applies to EVERY omp session anywhere.
     ui::step("global rules → ~/.omp (skills · APPEND_SYSTEM · MCP · hooks)");
@@ -106,11 +106,11 @@ pub(crate) fn harness_global(
         if !skipped.is_empty() {
             ui::skip(
                 &format!("{} repo(s) not using omp", skipped.len()),
-                "no agents/ or AGENTS.md/CLAUDE.md — onboard one with `cd <repo> && 8sync harness`",
+                "no agents/ or AGENTS.md/CLAUDE.md — onboard one with `cd <repo> && ckit harness`",
             );
         }
         ui::info(&format!(
-            "sweep: {} omp project(s) stamped{} — full pass (codegraph index) per project: `cd <repo> && 8sync harness`",
+            "sweep: {} omp project(s) stamped{} — full pass (codegraph index) per project: `cd <repo> && ckit harness`",
             ok,
             if failed > 0 { format!(", {failed} failed") } else { String::new() }
         ));
@@ -119,11 +119,11 @@ pub(crate) fn harness_global(
     // 5. Summary — what now applies to every omp session on this machine.
     ui::ok("omp rules are now GLOBAL — every omp session in every project gets:");
     ui::info("  • ~/.omp/agent/APPEND_SYSTEM.md appended to EVERY system prompt (code-intel-first, never compacted)");
-    ui::info("  • skills @ ~/.omp/skills · MCP: codegraph (codebase-memory-mcp · serena: `8sync harness mcp <name> on`)");
+    ui::info("  • skills @ ~/.omp/skills · MCP: codegraph (codebase-memory-mcp · serena: `ckit harness mcp <name> on`)");
     ui::info("  • MCP tools run as `bash` commands — `mcp__<server>_<tool> --help`, then flags or `-j '<json>'`");
     ui::info("  • token optimizer: compaction 50% · stable prefix → Anthropic prompt-cache hits");
     if sweep.is_none() {
-        ui::info("stamp the per-project layer everywhere: `8sync harness global --sweep` (default ~/Projects)");
+        ui::info("stamp the per-project layer everywhere: `ckit harness global --sweep` (default ~/Projects)");
     }
     Ok(())
 }
@@ -131,7 +131,7 @@ pub(crate) fn harness_global(
 /// An omp project = a repo already carrying the agent-memory layer: an `agents/`
 /// dir or an `AGENTS.md`/`CLAUDE.md` at the root. The sweep only stamps these —
 /// it never injects into repos that don't use omp (onboard those by running
-/// `8sync harness` inside them once).
+/// `ckit harness` inside them once).
 fn is_omp_project(repo: &Path) -> bool {
     repo.join("agents").is_dir() || repo.join("AGENTS.md").is_file() || repo.join("CLAUDE.md").is_file()
 }
@@ -183,7 +183,7 @@ fn find_git_repos(root: &Path, max_depth: usize) -> Vec<PathBuf> {
 }
 
 /// Per-project layer for one repo (the light, additive subset of bare
-/// `8sync harness`): normalize any project-local skills, inject force-load
+/// `ckit harness`): normalize any project-local skills, inject force-load
 /// into AGENTS.md/CLAUDE.md, seed agents/ memory, install the gitleaks hook.
 fn stamp_project(env: &env_detect::Env, root: &Path, _force: bool) -> Result<usize> {
     // Commands, engine and bundled skills are global-only: move the swept repo's

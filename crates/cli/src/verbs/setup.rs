@@ -9,33 +9,33 @@ use crate::{assets, env_detect, pkg, platform, ui, verbs::profile};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES — quick start (community)
-          8sync setup                          harness + curated y/N menu (community profiles)
-          8sync setup --community              unattended: dev-stack + bluetooth
-          8sync setup --profile dev-stack      just dev-stack (Docker + Node/Bun + Encore)
-          8sync setup --no-profile             harness only (skip profile stage)
-          8sync setup --profile terminal       kitty glass + helix + Nerd font (opt-in)
-          8sync setup --dry-run                print the full plan, change nothing
+          ckit setup                          harness + curated y/N menu (community profiles)
+          ckit setup --community              unattended: dev-stack + bluetooth
+          ckit setup --profile dev-stack      just dev-stack (Docker + Node/Bun + Encore)
+          ckit setup --no-profile             harness only (skip profile stage)
+          ckit setup --profile terminal       kitty glass + helix + Nerd font (opt-in)
+          ckit setup --dry-run                print the full plan, change nothing
 
         STAGE A — HARNESS (always run, idempotent)
-          · pacman -S --needed github-cli       (required by `8sync ship`)
+          · pacman -S --needed github-cli       (required by `ckit ship`)
           · omp AI CLI                          (curl installer from omp.sh, if missing)
           · paru                                (AUR helper, if missing)
           · codegraph                           (semantic code index)
           · PATH bootstrap                      (~/.local/bin, ~/.cargo/bin, ~/.bun/bin,
                                                  ~/.encore/bin — zsh/bash + fish conf.d)
-          · configs + skills under ~/.config/8sync/ and ~/.omp/skills/
+          · configs + skills under ~/.config/ckit/ and ~/.omp/skills/
 
         STAGE B — PROFILES (community-visible)
           dev-stack    Docker + Node/npm/bun/pnpm + Encore + TS LSP + build chain
           nvidia       Auto-detect GPU family → open-dkms / dkms (skipped if chwd active)
-          warp         Cloudflare WARP VPN + DoH + MASQUE  (toggle via `8sync sec`)
-          bluetooth    bluez + bluez-utils + service enable  (control via `8sync bt`)
+          warp         Cloudflare WARP VPN + DoH + MASQUE  (toggle via `ckit sec`)
+          bluetooth    bluez + bluez-utils + service enable  (control via `ckit bt`)
           terminal     kitty (glass) + helix + JetBrains Nerd font (3-pane vibe loop)
 
         PROFILE MANAGEMENT
-          8sync setup profile list             every profile (community + personal tag)
-          8sync setup profile show <name>      resolved packages + services + post-install
-          8sync setup profile apply <name>     (re-)apply one profile idempotently
+          ckit setup profile list             every profile (community + personal tag)
+          ckit setup profile show <name>      resolved packages + services + post-install
+          ckit setup profile apply <name>     (re-)apply one profile idempotently
 
         UNATTENDED MODE (auto-on with --community / --full / --profile)
           1. Preflight: print OS, display manager, sessions, GPU, tool presence
@@ -86,12 +86,12 @@ pub struct Args {
 }
 
 pub fn run(a: Args) -> Result<()> {
-    // Sub-command: `8sync setup profile <action>`
+    // Sub-command: `ckit setup profile <action>`
     if a.action.as_deref() == Some("profile") {
         return profile_sub(a.rest, a.full, a.dry_run);
     }
 
-    ui::header("8sync setup");
+    ui::header("ckit setup");
     let env = env_detect::Env::detect()?;
     crate::verbs::skill::deploy::migrate_namespace(&env.home);
     match platform::os() {
@@ -110,7 +110,7 @@ pub fn run(a: Args) -> Result<()> {
     // Triggers when user requests an unambiguous install path:
     //   --full          → alexdev bundle
     //   --profile <n>   → just one profile
-    // Strict mode (default `8sync setup` with no flags) keeps existing
+    // Strict mode (default `ckit setup` with no flags) keeps existing
     // behaviour: interactive prompts, errors bail, no log file.
     let yolo = a.full || a.profile.is_some() || a.community;
     let log_path = if yolo && !a.dry_run {
@@ -331,8 +331,8 @@ pub fn run(a: Args) -> Result<()> {
 
 fn finish_msg() {
     ui::header("Done — next steps");
-    println!("{}", crate::brand::render("  · 8sync doctor               — verify"));
-    println!("{}", crate::brand::render("  · cd <project> && 8sync .    — seed agents/ + start omp --continue"));
+    println!("{}", crate::brand::render("  · ckit doctor               — verify"));
+    println!("{}", crate::brand::render("  · cd <project> && ckit .    — seed agents/ + start omp --continue"));
 }
 
 /// Print final summary: log path (if any) + list of failures (if any).
@@ -450,7 +450,7 @@ fn install_codegraph() -> Result<()> {
 /// `conf.d/` snippet that does the same via `fish_add_path`. Idempotent.
 ///
 /// Paths covered (any that exist or will exist after setup):
-///   ~/.local/bin   — codegraph, 8sync, encore (most installers)
+///   ~/.local/bin   — codegraph, ckit, encore (most installers)
 ///   ~/.cargo/bin   — rustup-installed binaries (cargo, rust-analyzer)
 ///   ~/.bun/bin     — bun runtime / `bun install -g` shims
 ///   ~/.encore/bin  — encore CLI
@@ -461,7 +461,7 @@ fn ensure_path_in_shells() {
     let dirs = [".local/bin", ".cargo/bin", ".bun/bin", ".encore/bin"];
 
     // ── zsh / bash ────────────────────────────────────────────────
-    let marker = "# 8sync: PATH bootstrap (user-local bins for codegraph/bun/encore/cargo)";
+    let marker = "# ckit: PATH bootstrap (user-local bins for codegraph/bun/encore/cargo)";
     let mut posix_block = String::from("\n");
     posix_block.push_str(marker);
     posix_block.push('\n');
@@ -501,8 +501,8 @@ fn ensure_path_in_shells() {
         return;
     }
     // Namespace artifact — follows the active brand (`<ns>-path.fish`) so the
-    // written file matches every UI message (which renders `8sync`→ the active
-    // namespace). Remove a stale legacy-namespace file from an older build.
+    // written file matches every UI message. Remove the file the earlier
+    // `8sync` binary (or another brand) wrote.
     let fish_file = fish_dir.join(crate::brand::ns_file("path.fish"));
     let legacy_fish = fish_dir.join("8sync-path.fish");
     if legacy_fish != fish_file && legacy_fish.exists() {
@@ -535,7 +535,7 @@ fn register_codegraph_skill(env: &env_detect::Env) -> Result<()> {
     ui::step("Register codegraph skill (bundled)");
     // SKILL.md tree is shipped from embedded assets via `install_skills`
     // (no upstream README synthesis). Here we just append a registry entry to
-    // skills.toml so `8sync skill list` shows codegraph as an always-on skill.
+    // skills.toml so `ckit skill list` shows codegraph as an always-on skill.
     let toml_path = crate::brand::config_dir(&env.home).join("skills.toml");
     if let Some(parent) = toml_path.parent() {
         std::fs::create_dir_all(parent)?;
@@ -607,9 +607,9 @@ fn install_terminal_config(env: &env_detect::Env) -> Result<()> {
     std::fs::write(&conf_path, render_kitty_conf(wp_for_conf, env_detect::is_tiling_wm()))?;
     ui::ok(&format!("wrote {}", conf_path.display()));
 
-    // Palette → ~/.config/kitty/8sync-theme.conf (swappable via `8sync theme set`).
+    // Palette → ~/.config/kitty/ckit-theme.conf (swappable via `ckit theme set`).
     match crate::verbs::theme::deploy(env) {
-        Ok(name) => ui::ok(&format!("kitty palette → {name} (8sync-theme.conf)")),
+        Ok(name) => ui::ok(&format!("kitty palette → {name} (ckit-theme.conf)")),
         Err(e) => ui::warn(&format!("theme deploy skipped: {e}")),
     }
 
@@ -700,8 +700,8 @@ fn wallpaper_url(env: &env_detect::Env) -> Option<String> {
 }
 
 /// The glass kitty STRUCTURE: transparency + blur + font + layouts + splits.
-/// The color palette is swappable and lives in `8sync-theme.conf` (deployed by
-/// `verbs::theme::deploy` / `8sync theme set`), included first so its
+/// The color palette is swappable and lives in `ckit-theme.conf` (deployed by
+/// `verbs::theme::deploy` / `ckit theme set`), included first so its
 /// `background` is the tint target. `wallpaper`, if present, is baked in.
 fn render_kitty_conf(wallpaper: Option<&std::path::Path>, tiling_wm: bool) -> String {
     let bg_image = match wallpaper {
@@ -712,14 +712,14 @@ fn render_kitty_conf(wallpaper: Option<&std::path::Path>, tiling_wm: bool) -> St
         None => String::new(),
     };
     let header = indoc::indoc! {"
-        # 8sync — glass dark terminal (managed by `8sync setup`; included from kitty.conf)
-        # Palette: `8sync theme set <name>` (default tokyo-night). Included first so its
+        # ckit — glass dark terminal (managed by `ckit setup`; included from kitty.conf)
+        # Palette: `ckit theme set <name>` (default tokyo-night). Included first so its
         # `background` is the tint target. Structure (opacity/blur/font/splits) below.
-        include 8sync-theme.conf
+        include ckit-theme.conf
         background_opacity 0.90
         dynamic_background_opacity yes
         background_blur 28
-        # Remote control so `8sync theme` / `8sync .` can live-drive kitty.
+        # Remote control so `ckit theme` / `ckit .` can live-drive kitty.
         allow_remote_control yes
     "};
     // Only hide kitty's own title bar/traffic-lights on a tiling compositor
@@ -752,21 +752,30 @@ fn render_kitty_conf(wallpaper: Option<&std::path::Path>, tiling_wm: bool) -> St
     format!("{header}{bg_image}{rest}")
 }
 
-/// Ensure `~/.config/kitty/kitty.conf` includes our managed 8sync.conf. Creates
+/// Ensure `~/.config/kitty/kitty.conf` includes our managed ckit.conf. Creates
 /// the file if missing; appends the include once (idempotent, never clobbers).
 fn ensure_kitty_include(kitty_dir: &std::path::Path) -> Result<()> {
     let main = kitty_dir.join("kitty.conf");
     let mut body = std::fs::read_to_string(&main).unwrap_or_default();
+    if body.contains("include ckit.conf") {
+        ui::skip("kitty.conf", "already includes ckit.conf");
+        return Ok(());
+    }
+    // The earlier `8sync` binary included `8sync.conf` (now renamed by `migrate_namespace`).
     if body.contains("include 8sync.conf") {
-        ui::skip("kitty.conf", "already includes 8sync.conf");
+        let body = body
+            .replace("# 8sync glass theme (managed by `8sync setup`)", "# ckit glass theme (managed by `ckit setup`)")
+            .replace("include 8sync.conf", "include ckit.conf");
+        std::fs::write(&main, body)?;
+        ui::ok("kitty.conf now includes ckit.conf (was 8sync.conf)");
         return Ok(());
     }
     if !body.is_empty() && !body.ends_with('\n') {
         body.push('\n');
     }
-    body.push_str("\n# 8sync glass theme (managed by `8sync setup`)\ninclude 8sync.conf\n");
+    body.push_str("\n# ckit glass theme (managed by `ckit setup`)\ninclude ckit.conf\n");
     std::fs::write(&main, body)?;
-    ui::ok("kitty.conf now includes 8sync.conf");
+    ui::ok("kitty.conf now includes ckit.conf");
     Ok(())
 }
 
@@ -778,7 +787,7 @@ fn install_skills(env: &env_detect::Env) -> Result<()> {
     let bundled: [(&str, &str); 4] = [
         ("skills/karpathy",      "karpathy-guidelines"),
         ("skills/image-routing", "image-routing"),
-        ("skills/8sync-cli",     "8sync-cli"),
+        ("skills/ckit-cli",     "ckit-cli"),
         ("skills/codegraph",     "codegraph"),
     ];
     for (prefix, name) in &bundled {
@@ -791,7 +800,7 @@ fn install_skills(env: &env_detect::Env) -> Result<()> {
             ui::skip(&target.display().to_string(), "unchanged");
         }
         // Ensure 3-folder layout even if the bundled tree didn't ship a
-        // `scripts/` or `references/` subdir (karpathy/image-routing/8sync-cli).
+        // `scripts/` or `references/` subdir (karpathy/image-routing/ckit-cli).
         for sub in ["scripts", "references"] {
             let _ = std::fs::create_dir_all(target.join(sub));
         }
@@ -809,7 +818,7 @@ fn systemctl_is_enabled(unit: &str) -> bool {
         .unwrap_or(false)
 }
 
-// ─── `8sync setup profile <sub>` ────────────────────────────────
+// ─── `ckit setup profile <sub>` ────────────────────────────────
 
 fn profile_sub(rest: Vec<String>, yes_to_all: bool, dry_run: bool) -> Result<()> {
     let action = rest.first().map(|s| s.as_str()).unwrap_or("list");
@@ -840,7 +849,7 @@ fn profile_sub(rest: Vec<String>, yes_to_all: bool, dry_run: bool) -> Result<()>
         "show" => {
             let name = rest
                 .get(1)
-                .ok_or_else(|| anyhow::anyhow!("usage: 8sync setup profile show <name>"))?;
+                .ok_or_else(|| anyhow::anyhow!("usage: ckit setup profile show <name>"))?;
             let r = profile::resolve(name, &all)?;
             println!("name         = {}", r.name);
             println!("description  = {}", r.description);
@@ -860,7 +869,7 @@ fn profile_sub(rest: Vec<String>, yes_to_all: bool, dry_run: bool) -> Result<()>
         "apply" => {
             let name = rest
                 .get(1)
-                .ok_or_else(|| anyhow::anyhow!("usage: 8sync setup profile apply <name>"))?;
+                .ok_or_else(|| anyhow::anyhow!("usage: ckit setup profile apply <name>"))?;
             let resolved = profile::resolve(name, &all)?;
             profile::apply(&resolved, yes_to_all, dry_run)?;
             if !dry_run {

@@ -1,4 +1,4 @@
-//! `8sync skill list` + `8sync skill help` output.
+//! `ckit skill list` + `ckit skill help` output.
 use anyhow::Result;
 use std::path::Path;
 
@@ -7,7 +7,7 @@ use super::meta::meta_for_dir;
 use crate::{env_detect, ui};
 
 pub(crate) fn list_skills(env: &env_detect::Env, toml_path: &Path) -> Result<()> {
-    ui::header("8sync skill");
+    ui::header("ckit skill");
 
     println!("[config] {}", toml_path.display());
     if toml_path.exists() {
@@ -20,7 +20,7 @@ pub(crate) fn list_skills(env: &env_detect::Env, toml_path: &Path) -> Result<()>
             }
         }
     } else {
-        println!("{}", crate::brand::render("  (missing) — run `8sync setup` first"));
+        println!("{}", crate::brand::render("  (missing) — run `ckit setup` first"));
     }
 
     let omp_skills = env.home.join(".omp/skills");
@@ -32,7 +32,7 @@ pub(crate) fn list_skills(env: &env_detect::Env, toml_path: &Path) -> Result<()>
     if append_sys.exists() {
         println!("  status: present (appended to every omp system prompt)");
     } else {
-        println!("{}", crate::brand::render("  status: missing (run `8sync harness`)"));
+        println!("{}", crate::brand::render("  status: missing (run `ckit harness`)"));
     }
 
     if let Some(root) = detect_current_project_root() {
@@ -49,10 +49,10 @@ pub(crate) fn list_skills(env: &env_detect::Env, toml_path: &Path) -> Result<()>
 
     println!("\n[injection model]");
     println!("  global : ~/.omp/agent/APPEND_SYSTEM.md appended to every omp system prompt");
-    println!("{}", crate::brand::render("  local  : <repo>/AGENTS.md has a `<!-- 8sync:skills:* -->` block listing local skills"));
+    println!("{}", crate::brand::render("  local  : <repo>/AGENTS.md has a `<!-- ckit:skills:* -->` block listing local skills"));
     println!("  spec   : Agent Skills open standard — each skill dir has `SKILL.md` with YAML frontmatter");
 
-    println!("{}", crate::brand::render("\nUse `8sync skill help` (add/gen) or `8sync harness init` (deploy + force-load)."));
+    println!("{}", crate::brand::render("\nUse `ckit skill help` (add/gen) or `ckit harness init` (deploy + force-load)."));
     Ok(())
 }
 
@@ -81,15 +81,15 @@ fn truncate(s: &str, max: usize) -> String {
 }
 
 pub(crate) fn print_help(env: &env_detect::Env, toml_path: &Path) -> Result<()> {
-    ui::header("8sync skill help");
+    ui::header("ckit skill help");
     println!("SYNTAX");
-    println!("{}", crate::brand::render("  8sync skill"));
-    println!("{}", crate::brand::render("  8sync skill list"));
-    println!("{}", crate::brand::render("  8sync skill help"));
-    println!("{}", crate::brand::render("  8sync skill add <https URL|gh:owner/repo|path:/abs|builtin:name>"));
-    println!("{}", crate::brand::render("  8sync skill gen <id1> <id2> [id3 …]   # fuse N local skills into one combined SKILL.md"));
-    println!("{}", crate::brand::render("  8sync skill update [name]              # re-pull registered skills from skills.toml src"));
-    println!("{}", crate::brand::render("  (deploy + force-load + memory + CHANGELOG → `8sync harness init`)"));
+    println!("{}", crate::brand::render("  ckit skill"));
+    println!("{}", crate::brand::render("  ckit skill list"));
+    println!("{}", crate::brand::render("  ckit skill help"));
+    println!("{}", crate::brand::render("  ckit skill add <https URL|gh:owner/repo|path:/abs|builtin:name>"));
+    println!("{}", crate::brand::render("  ckit skill gen <id1> <id2> [id3 …]   # fuse N local skills into one combined SKILL.md"));
+    println!("{}", crate::brand::render("  ckit skill update [name]              # re-pull registered skills from skills.toml src"));
+    println!("{}", crate::brand::render("  (deploy + force-load + memory + CHANGELOG → `ckit harness init`)"));
 
     println!("\nSPEC (Agent Skills open standard)");
     println!("  Each skill is a directory containing `SKILL.md` at its root.");
@@ -102,9 +102,9 @@ pub(crate) fn print_help(env: &env_detect::Env, toml_path: &Path) -> Result<()> 
     println!("  Collection repos (skills/<name>/SKILL.md) install every sub-skill.");
 
     println!("\nAUTO-INJECT FLOW");
-    println!("{}", crate::brand::render("  1) `8sync skill add <url>` clones into ~/.omp/skills/<name>/  (global)"));
+    println!("{}", crate::brand::render("  1) `ckit skill add <url>` clones into ~/.omp/skills/<name>/  (global)"));
     println!("     and (if inside a project) <root>/.omp/skills/<name>/    (local)");
-    println!("{}", crate::brand::render("  2) <root>/AGENTS.md is rewritten between `<!-- 8sync:skills:* -->` sentinels"));
+    println!("{}", crate::brand::render("  2) <root>/AGENTS.md is rewritten between `<!-- ckit:skills:* -->` sentinels"));
     println!("     to list every global + local skill with its frontmatter description.");
     println!("  3) omp appends ~/.omp/agent/APPEND_SYSTEM.md to every system prompt + reads AGENTS.md each session.");
 

@@ -4,7 +4,7 @@
 
 Scaffold 1 feature lớn mới. Output: `agents/planning/<slug>/` + 4 file + set ACTIVE.
 
-> Bước 1/4/5 (validate slug, tạo file từ template, set ACTIVE + config) cũng làm được **deterministic** bằng verb `8sync feature new <slug>` (nhanh, không cần model). `/feature new` trong session dùng khi cần thêm phán đoán (spec ở đâu, cắt phase). Cả hai đều thay placeholder `SLUG`/`FEATURE_NAME`/`DATE`.
+> Bước 1/4/5 (validate slug, tạo file từ template, set ACTIVE + config) cũng làm được **deterministic** bằng verb `ckit feature new <slug>` (nhanh, không cần model). `/feature new` trong session dùng khi cần thêm phán đoán (spec ở đâu, cắt phase). Cả hai đều thay placeholder `SLUG`/`FEATURE_NAME`/`DATE`.
 
 ## Steps
 
@@ -38,7 +38,7 @@ Scaffold 1 feature lớn mới. Output: `agents/planning/<slug>/` + 4 file + set
    - `agents/planning/ACTIVE.md` ← dòng đầu (không comment) = slug (giữ comment header).
    - `agents/planning/config.json` ← `active_feature: "<slug>"`.
    - **Ticket (TUỲ CHỌN)**: nếu user có ticket number → lưu raw numeric ở `STATE.frontmatter.ticket`. KHÔNG ép ticket — để trống được.
-   - **Feature branch (TUỲ CHỌN)**: nếu user muốn tách nhánh cho cả feature → tạo 1 nhánh lớn, ghi `STATE.frontmatter.branch`. KHÔNG tự tạo nhánh nếu user không yêu cầu (8sync mặc định commit local thẳng nhánh hiện tại). KHÔNG `git push`.
+   - **Feature branch (TUỲ CHỌN)**: nếu user muốn tách nhánh cho cả feature → tạo 1 nhánh lớn, ghi `STATE.frontmatter.branch`. KHÔNG tự tạo nhánh nếu user không yêu cầu (ckit mặc định commit local thẳng nhánh hiện tại). KHÔNG `git push`.
 
 6. **USER DUYỆT (gate 1)** — trình 4 file (+ COVERAGE: số mã, số PROBE/HUB/BLOCKED), dùng `ask` xác nhận kiến trúc + cách cắt phase. KHÔNG sang plan tới khi duyệt. Quyết định user chốt ở gate → Key Decisions với "Ai quyết" = `user`.
 

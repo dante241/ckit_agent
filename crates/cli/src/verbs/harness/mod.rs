@@ -1,4 +1,4 @@
-//! `8sync harness` — stand up & refresh the project's agent harness.
+//! `ckit harness` — stand up & refresh the project's agent harness.
 //!
 //! `init` (default): full bootstrap — deploy bundled skills + codegraph binary +
 //! external skill packs, mirror into the project, init codegraph, seed memory +
@@ -36,31 +36,31 @@ mod toolstats;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync harness                   ONE command — deploy/update skills + mirror + inject + memory + index (idempotent)
-      8sync harness global            apply omp rules MACHINE-WIDE (all projects) + Anthropic token-optimizer defaults
-      8sync harness global --sweep    …and stamp skills/memory into every omp project (has agents/ or AGENTS.md) under ~/Projects
-      8sync harness init              explicit full bootstrap with progress UI (force re-deploy everything)
-      8sync harness up                refresh skills/AGENTS.md/memory + re-index codegraph to current state
-      8sync harness up --pull        refresh AND re-pull registered skills from their source repos
-      8sync harness up --commit      refresh AND git-commit agent memory (portable; default off)
-      8sync harness up --loop 10m     foreground: refresh every 10m (Ctrl-C to stop)
-      8sync harness up --timer 30m    install a systemd USER timer (recommended for background)
-      8sync harness up --timer off    remove the timer
-      8sync harness help             cheatsheet: commands, skill tiers, file taxonomy, new-machine runbook
-      8sync harness bench            benchmark the loop-engineering context budget (upfront vs deferred tokens + KV-cache gate)
-      8sync harness audit             scan docs for stale paths / oversized / junk + churn hotspots (doc-hygiene)
-      8sync harness eval [--baseline] [--runs N]  run the quality task-suite through omp N times per task (pass rate + flaky tasks; --baseline saves the reference)
-      8sync harness compaction [pct|300k]  view/set omp auto-compaction threshold (% of window, or tokens — tokens win)
-      8sync harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)
-      8sync harness gateway [status|url <URL>|key <KEY>|verify]  the team ai-gateway as an omp vendor (cloudgo-gateway extension)
-      8sync harness add-local-model <path.gguf|org/repo|url> [name]  serve a local GGUF via mistral.rs + register with omp
-      8sync harness add-local-model list|rm <name>  list / remove registered local models
-      8sync harness add-model <provider/model> --url <baseUrl> [--key|--api|--ctx|--max|--vision|--think]  register a REMOTE model omp's catalog lacks
-      8sync harness add-model list|rm <provider/model>  list / remove registered remote models
-      8sync harness browser [fix|status|off]  point omp's browser at system Chromium (ungoogled) so it reaches the internet
+      ckit harness                   ONE command — deploy/update skills + mirror + inject + memory + index (idempotent)
+      ckit harness global            apply omp rules MACHINE-WIDE (all projects) + Anthropic token-optimizer defaults
+      ckit harness global --sweep    …and stamp skills/memory into every omp project (has agents/ or AGENTS.md) under ~/Projects
+      ckit harness init              explicit full bootstrap with progress UI (force re-deploy everything)
+      ckit harness up                refresh skills/AGENTS.md/memory + re-index codegraph to current state
+      ckit harness up --pull        refresh AND re-pull registered skills from their source repos
+      ckit harness up --commit      refresh AND git-commit agent memory (portable; default off)
+      ckit harness up --loop 10m     foreground: refresh every 10m (Ctrl-C to stop)
+      ckit harness up --timer 30m    install a systemd USER timer (recommended for background)
+      ckit harness up --timer off    remove the timer
+      ckit harness help             cheatsheet: commands, skill tiers, file taxonomy, new-machine runbook
+      ckit harness bench            benchmark the loop-engineering context budget (upfront vs deferred tokens + KV-cache gate)
+      ckit harness audit             scan docs for stale paths / oversized / junk + churn hotspots (doc-hygiene)
+      ckit harness eval [--baseline] [--runs N]  run the quality task-suite through omp N times per task (pass rate + flaky tasks; --baseline saves the reference)
+      ckit harness compaction [pct|300k]  view/set omp auto-compaction threshold (% of window, or tokens — tokens win)
+      ckit harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)
+      ckit harness gateway [status|url <URL>|key <KEY>|verify]  the team ai-gateway as an omp vendor (cloudgo-gateway extension)
+      ckit harness add-local-model <path.gguf|org/repo|url> [name]  serve a local GGUF via mistral.rs + register with omp
+      ckit harness add-local-model list|rm <name>  list / remove registered local models
+      ckit harness add-model <provider/model> --url <baseUrl> [--key|--api|--ctx|--max|--vision|--think]  register a REMOTE model omp's catalog lacks
+      ckit harness add-model list|rm <provider/model>  list / remove registered remote models
+      ckit harness browser [fix|status|off]  point omp's browser at system Chromium (ungoogled) so it reaches the internet
 
     WHAT init DEPLOYS
-      always-on : codegraph · karpathy · ponytail · assp · impeccable · taste · 8sync-cli · image-routing
+      always-on : codegraph · karpathy · ponytail · assp · impeccable · taste · ckit-cli · image-routing
       on-demand : code-review-and-quality · senior-security · senior-frontend · full-flow · last30days
       tech-gated: encore-deploy (only surfaced when the project uses Encore)
       external  : ponytail (full) + addyosmani/agent-skills (best-effort clone → ~/.omp/skills)
@@ -147,7 +147,7 @@ pub struct Args {
 
 pub fn run(a: Args) -> Result<()> {
     let env = env_detect::Env::detect()?;
-    // Shorthand: `8sync harness <sub>=<value>` == `8sync harness <sub> <value>`
+    // Shorthand: `ckit harness <sub>=<value>` == `ckit harness <sub> <value>`
     // (e.g. `model=claude+glm`, `compaction=50`). Splits the first `=` in the token.
     let (sub, v1) = match a.sub.as_deref().and_then(|s| s.split_once('=')) {
         Some((k, v)) => (Some(k.to_string()), Some(v.to_string())),
@@ -206,88 +206,88 @@ pub fn run(a: Args) -> Result<()> {
         }
         Some(other) => {
             ui::warn(&format!("unknown subcommand: {}", other));
-            ui::info("try: 8sync harness init | up [--pull|--commit|--loop DUR|--timer DUR|off] | global [--sweep DIR] | gateway | audit | eval | bench | help");
+            ui::info("try: ckit harness init | up [--pull|--commit|--loop DUR|--timer DUR|off] | global [--sweep DIR] | gateway | audit | eval | bench | help");
             Ok(())
         }
     }
 }
 
-/// `8sync harness help` — one-screen cheatsheet: harness/skill commands, skill
+/// `ckit harness help` — one-screen cheatsheet: harness/skill commands, skill
 /// tiers, the commit-vs-ignore file taxonomy, and the new-machine runbook.
 fn print_help() {
-    ui::header("8sync harness help");
+    ui::header("ckit harness help");
 
     println!("COMMANDS");
-    println!("{}", crate::brand::render("  8sync harness                   ONE command — skills+update+mirror+inject+memory+index (idempotent, re-run anytime)"));
-    println!("{}", crate::brand::render("  8sync harness global            apply omp rules MACHINE-WIDE: ~/.omp skills+APPEND_SYSTEM+MCP → ALL projects, + Anthropic token defaults"));
-    println!("{}", crate::brand::render("  8sync harness global --sweep [DIR]  …and stamp skills/memory into every omp project (agents/ or AGENTS.md) under DIR (default ~/Projects)"));
-    println!("{}", crate::brand::render("  8sync harness init              full bootstrap: skills + codegraph + AGENTS.md + memory + CHANGELOG + .gitignore"));
-    println!("{}", crate::brand::render("  8sync harness up                refresh: re-inject rules + KNOWLEDGE breadcrumb + codegraph sync"));
-    println!("{}", crate::brand::render("  8sync harness up --pull         …and re-pull registered skills from their source repos (network)"));
-    println!("{}", crate::brand::render("  8sync harness up --commit       …and git-commit the refreshed agent memory (portable; default off)"));
-    println!("{}", crate::brand::render("  8sync harness up --loop <dur>   foreground refresh every <dur> (10m, 1h, 30s)"));
-    println!("{}", crate::brand::render("  8sync harness up --timer <dur>  install a systemd USER timer (background); `--timer off` removes it"));
-    println!("{}", crate::brand::render("  8sync harness help              this cheatsheet"));
-    println!("{}", crate::brand::render("  8sync harness audit             scan docs for stale paths / oversized / junk + churn (doc-hygiene)"));
-    println!("{}", crate::brand::render("  8sync harness bench             benchmark the loop context budget (upfront vs deferred tokens + KV-cache gate)"));
-    println!("{}", crate::brand::render("  8sync harness eval [--baseline] [--runs N]  run the quality task-suite through omp N× per task; --baseline saves the reference"));
-    println!("{}", crate::brand::render("  8sync harness compaction [pct|300k]  view/set omp auto-compaction threshold (% of window, or tokens — tokens win)"));
-    println!("{}", crate::brand::render("  8sync harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)"));
-    println!("{}", crate::brand::render("  8sync harness model [combo|k v]  view/set model routing; combo `model=claude+glm` sets ALL omp roles (opus=think, glm=work)"));
-    println!("{}", crate::brand::render("  8sync harness model save|use <name>  snapshot / restore omp's whole modelRoles set (switch presets in one command)"));
-    println!("{}", crate::brand::render("  8sync harness gateway [url|key|verify]  the team ai-gateway as an omp vendor (/login → CloudGO Gateway)"));
-    println!("{}", crate::brand::render("  8sync harness add-local-model <path> [name]  serve a local GGUF via mistral.rs (Rust) + register as omp `local/<name>`"));
-    println!("{}", crate::brand::render("  8sync harness add-model <provider/model> --url <baseUrl>  register a REMOTE model omp's catalog lacks (custom provider)"));
-    println!("{}", crate::brand::render("  8sync harness browser [fix|status|off]  point omp's browser at system Chromium (ungoogled) — fixes browser control not reaching the internet"));
-    println!("{}", crate::brand::render("  8sync harness web [--port N]    local dashboard (axum+Vite): Board (AI delivery pipeline, runs in background) + skills/memory/engines/team"));
-    println!("{}", crate::brand::render("  8sync harness toolstats         SQLite tracker: optimizer (codegraph/cbm/serena) vs fallback (grep/read) call ratio + fails"));
-    println!("{}", crate::brand::render("  8sync skill [list|add|gen|update]   manage the library (`skill update [name]` re-pulls from skills.toml)"));
-    println!("{}", crate::brand::render("  8sync feature [new|switch|status|list]  large multi-phase GSD scope (planning tree + ACTIVE switch); /feature plan|go|ship in omp"));
+    println!("{}", crate::brand::render("  ckit harness                   ONE command — skills+update+mirror+inject+memory+index (idempotent, re-run anytime)"));
+    println!("{}", crate::brand::render("  ckit harness global            apply omp rules MACHINE-WIDE: ~/.omp skills+APPEND_SYSTEM+MCP → ALL projects, + Anthropic token defaults"));
+    println!("{}", crate::brand::render("  ckit harness global --sweep [DIR]  …and stamp skills/memory into every omp project (agents/ or AGENTS.md) under DIR (default ~/Projects)"));
+    println!("{}", crate::brand::render("  ckit harness init              full bootstrap: skills + codegraph + AGENTS.md + memory + CHANGELOG + .gitignore"));
+    println!("{}", crate::brand::render("  ckit harness up                refresh: re-inject rules + KNOWLEDGE breadcrumb + codegraph sync"));
+    println!("{}", crate::brand::render("  ckit harness up --pull         …and re-pull registered skills from their source repos (network)"));
+    println!("{}", crate::brand::render("  ckit harness up --commit       …and git-commit the refreshed agent memory (portable; default off)"));
+    println!("{}", crate::brand::render("  ckit harness up --loop <dur>   foreground refresh every <dur> (10m, 1h, 30s)"));
+    println!("{}", crate::brand::render("  ckit harness up --timer <dur>  install a systemd USER timer (background); `--timer off` removes it"));
+    println!("{}", crate::brand::render("  ckit harness help              this cheatsheet"));
+    println!("{}", crate::brand::render("  ckit harness audit             scan docs for stale paths / oversized / junk + churn (doc-hygiene)"));
+    println!("{}", crate::brand::render("  ckit harness bench             benchmark the loop context budget (upfront vs deferred tokens + KV-cache gate)"));
+    println!("{}", crate::brand::render("  ckit harness eval [--baseline] [--runs N]  run the quality task-suite through omp N× per task; --baseline saves the reference"));
+    println!("{}", crate::brand::render("  ckit harness compaction [pct|300k]  view/set omp auto-compaction threshold (% of window, or tokens — tokens win)"));
+    println!("{}", crate::brand::render("  ckit harness mcp [<name> on|off]  list / switch the optional MCP servers (codebase-memory-mcp · serena — off by default)"));
+    println!("{}", crate::brand::render("  ckit harness model [combo|k v]  view/set model routing; combo `model=claude+glm` sets ALL omp roles (opus=think, glm=work)"));
+    println!("{}", crate::brand::render("  ckit harness model save|use <name>  snapshot / restore omp's whole modelRoles set (switch presets in one command)"));
+    println!("{}", crate::brand::render("  ckit harness gateway [url|key|verify]  the team ai-gateway as an omp vendor (/login → CloudGO Gateway)"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model <path> [name]  serve a local GGUF via mistral.rs (Rust) + register as omp `local/<name>`"));
+    println!("{}", crate::brand::render("  ckit harness add-model <provider/model> --url <baseUrl>  register a REMOTE model omp's catalog lacks (custom provider)"));
+    println!("{}", crate::brand::render("  ckit harness browser [fix|status|off]  point omp's browser at system Chromium (ungoogled) — fixes browser control not reaching the internet"));
+    println!("{}", crate::brand::render("  ckit harness web [--port N]    local dashboard (axum+Vite): Board (AI delivery pipeline, runs in background) + skills/memory/engines/team"));
+    println!("{}", crate::brand::render("  ckit harness toolstats         SQLite tracker: optimizer (codegraph/cbm/serena) vs fallback (grep/read) call ratio + fails"));
+    println!("{}", crate::brand::render("  ckit skill [list|add|gen|update]   manage the library (`skill update [name]` re-pulls from skills.toml)"));
+    println!("{}", crate::brand::render("  ckit feature [new|switch|status|list]  large multi-phase GSD scope (planning tree + ACTIVE switch); /feature plan|go|ship in omp"));
 
     println!("\nLOCAL GGUF MODEL — real flow (mistral.rs serves it, omp sees `local/<name>`)");
-    println!("{}", crate::brand::render("  8sync harness add-local-model ~/models/qwen2.5-coder-7b-instruct-q4_k_m.gguf qwen-coder"));
-    println!("{}", crate::brand::render("  8sync harness add-local-model bartowski/Qwen2.5-Coder-7B-Instruct-GGUF        # HF repo id — auto-download"));
-    println!("{}", crate::brand::render("  8sync harness add-local-model https://host/model.gguf my-model                # direct .gguf URL"));
-    println!("{}", crate::brand::render("  8sync harness add-local-model list                                            # registered models + ports + status"));
-    println!("{}", crate::brand::render("  8sync ai --model local/qwen-coder \"refactor this function\"                     # use it for one prompt"));
-    println!("{}", crate::brand::render("  8sync harness model default local/qwen-coder                                  # make it the daily-driver model"));
-    println!("{}", crate::brand::render("  8sync harness model code local/qwen-coder                                     # or only for the `code` task class"));
-    println!("{}", crate::brand::render("  8sync harness add-local-model rm qwen-coder                                   # stop service + unregister"));
-    println!("{}", crate::brand::render("  → registry: ~/.config/8sync/local-models.tsv · provider block: ~/.omp/agent/models.yml (sentinel-managed)"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model ~/models/qwen2.5-coder-7b-instruct-q4_k_m.gguf qwen-coder"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model bartowski/Qwen2.5-Coder-7B-Instruct-GGUF        # HF repo id — auto-download"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model https://host/model.gguf my-model                # direct .gguf URL"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model list                                            # registered models + ports + status"));
+    println!("{}", crate::brand::render("  ckit ai --model local/qwen-coder \"refactor this function\"                     # use it for one prompt"));
+    println!("{}", crate::brand::render("  ckit harness model default local/qwen-coder                                  # make it the daily-driver model"));
+    println!("{}", crate::brand::render("  ckit harness model code local/qwen-coder                                     # or only for the `code` task class"));
+    println!("{}", crate::brand::render("  ckit harness add-local-model rm qwen-coder                                   # stop service + unregister"));
+    println!("{}", crate::brand::render("  → registry: ~/.config/ckit/local-models.tsv · provider block: ~/.omp/agent/models.yml (sentinel-managed)"));
 
     println!("\nREMOTE CUSTOM MODEL — when omp's catalog lacks a new model (e.g. omp not yet updated)");
-    println!("{}", crate::brand::render("  8sync harness add-model xai/grok-4.5 --url https://api.x.ai/v1 --key $XAI_API_KEY --ctx 256000 --max 32000 --think   # --think (bare) = full range minimal…xhigh"));
-    println!("{}", crate::brand::render("  8sync harness add-model openrouter/some-new-model --url https://openrouter.ai/api/v1 --key $OPENROUTER_API_KEY --vision"));
-    println!("{}", crate::brand::render("  8sync harness add-model myco/claude-x --url https://api.myco.com --api anthropic --think \"low,medium,high\""));
-    println!("{}", crate::brand::render("  8sync harness add-model list                                                  # registered remote models"));
-    println!("{}", crate::brand::render("  8sync ai --model xai/grok-4.5 \"…\"   ·   8sync harness model default xai/grok-4.5   ·   add-model rm xai/grok-4.5"));
-    println!("{}", crate::brand::render("  → registry: ~/.config/8sync/custom-models.tsv · provider block: ~/.omp/agent/models.yml (sentinel-managed)"));
+    println!("{}", crate::brand::render("  ckit harness add-model xai/grok-4.5 --url https://api.x.ai/v1 --key $XAI_API_KEY --ctx 256000 --max 32000 --think   # --think (bare) = full range minimal…xhigh"));
+    println!("{}", crate::brand::render("  ckit harness add-model openrouter/some-new-model --url https://openrouter.ai/api/v1 --key $OPENROUTER_API_KEY --vision"));
+    println!("{}", crate::brand::render("  ckit harness add-model myco/claude-x --url https://api.myco.com --api anthropic --think \"low,medium,high\""));
+    println!("{}", crate::brand::render("  ckit harness add-model list                                                  # registered remote models"));
+    println!("{}", crate::brand::render("  ckit ai --model xai/grok-4.5 \"…\"   ·   ckit harness model default xai/grok-4.5   ·   add-model rm xai/grok-4.5"));
+    println!("{}", crate::brand::render("  → registry: ~/.config/ckit/custom-models.tsv · provider block: ~/.omp/agent/models.yml (sentinel-managed)"));
     println!("{}", crate::brand::render("  note: selector = <provider>/<model>; --url is required (omp rejects custom models without it). GGUF? use add-local-model."));
 
     println!("\nSKILLS (deployed by init)");
-    println!("{}", crate::brand::render("  always-on (read order): codegraph → karpathy → ponytail → assp → impeccable → taste → 8sync-cli → image-routing"));
+    println!("{}", crate::brand::render("  always-on (read order): codegraph → karpathy → ponytail → assp → impeccable → taste → ckit-cli → image-routing"));
     println!("  on-demand : code-review-and-quality · senior-security · senior-frontend · full-flow · last30days");
     println!("  tech-gated: encore-deploy (only when the project uses Encore)");
-    println!("{}", crate::brand::render("  opt-in    : social-growth — enable with `8sync skill add builtin:social-growth`"));
+    println!("{}", crate::brand::render("  opt-in    : social-growth — enable with `ckit skill add builtin:social-growth`"));
     println!("  external  : ponytail (full) + addyosmani/agent-skills (best-effort clone → ~/.omp/skills)");
 
     println!("\nFILE TAXONOMY (portability — survives a move to a new machine)");
     println!("  COMMIT : AGENTS.md · CLAUDE.md · agents/*.md · CHANGELOG.md · .omp/skills/ (if explicitly added)   (learned/decided)");
     println!("{}", crate::brand::render("  IGNORE : .codegraph/ · .cache/ckit/                                           (derived → rebuilt by init)"));
     println!("  SECRET : .env · .env.* (keep .env.example)                                     (NEVER commit)");
-    println!("{}", crate::brand::render("  → init seeds these into a managed .gitignore block; `8sync doctor` warns if memory is ignored."));
+    println!("{}", crate::brand::render("  → init seeds these into a managed .gitignore block; `ckit doctor` warns if memory is ignored."));
 
     println!("\nOVERWRITE POLICY (default = NEVER overwrite — only add what's missing)");
     println!("  user-owned : agents/*.md · CHANGELOG.md · .omp/skills/ (if present) · AGENTS.md outside sentinels · hooks · your config keys");
     println!("               → seed-if-missing or sentinel-block updates ONLY; your edits are never clobbered");
     println!("  managed    : ~/.omp/skills (global, bundled) · APPEND_SYSTEM.md · extensions/commands");
-    println!("{}", crate::brand::render("               → 8sync-shipped copies, refreshed when the binary updates (edit the PROJECT copy, not these)"));
+    println!("{}", crate::brand::render("               → ckit-shipped copies, refreshed when the binary updates (edit the PROJECT copy, not these)"));
     println!("  overwrite  : skills are never auto-vendored into the project — `--force` is a no-op reserved flag; use `skill add --force` to overwrite an explicitly-added project-local skill");
 
     println!("\nNEW MACHINE (nothing lost)");
     println!("  1) git clone <repo> && cd <repo>     # agents/*.md (+ .omp/skills/ if any were explicitly added) arrive with the clone");
-    println!("{}", crate::brand::render("  2) 8sync up                          # install/refresh the 8sync binary + omp"));
-    println!("{}", crate::brand::render("  3) 8sync harness init                # rebuild .codegraph + global skills, re-inject rules"));
-    println!("{}", crate::brand::render("  3b) 8sync harness gateway url <URL>  # team ai-gateway in omp, then /login → CloudGO Gateway"));
+    println!("{}", crate::brand::render("  2) ckit up                          # install/refresh the ckit binary + omp"));
+    println!("{}", crate::brand::render("  3) ckit harness init                # rebuild .codegraph + global skills, re-inject rules"));
+    println!("{}", crate::brand::render("  3b) ckit harness gateway url <URL>  # team ai-gateway in omp, then /login → CloudGO Gateway"));
     println!("  4) prior memory (KNOWLEDGE/DECISIONS/STATE) is already present — the agent resumes context.");
 }

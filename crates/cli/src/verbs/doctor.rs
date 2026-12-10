@@ -2,7 +2,7 @@ use anyhow::Result;
 use crate::{env_detect, ui, verbs::{profile, sec, bt}};
 
 pub fn run() -> Result<()> {
-    ui::header("8sync doctor");
+    ui::header("ckit doctor");
     let env = env_detect::Env::detect()?;
     crate::verbs::skill::deploy::migrate_namespace(&env.home);
 
@@ -22,10 +22,10 @@ pub fn run() -> Result<()> {
     check_cmd("git",     &["--version"]);
     check_cmd("omp",     &["--version"]);
 
-    // gh is REQUIRED for `8sync ship`
+    // gh is REQUIRED for `ckit ship`
     match env_detect::cmd_version("gh", &["--version"]) {
         Some(v) => ui::ok(&format!("gh: {}", v)),
-        None    => ui::err("gh: MISSING — `8sync ship` needs github-cli (run `8sync setup`)"),
+        None    => ui::err("gh: MISSING — `ckit ship` needs github-cli (run `ckit setup`)"),
     }
     if let Some(out) = env_detect::cmd_version("gh", &["auth", "status"]) {
         ui::info(&format!("gh auth: {}", out));
@@ -37,7 +37,7 @@ pub fn run() -> Result<()> {
         .filter(|c| which::which(c).is_ok())
         .collect();
     if term.is_empty() {
-        ui::info("terminal stack (kitty/helix/docker): not installed — opt-in via `8sync setup --profile terminal` / dev-stack");
+        ui::info("terminal stack (kitty/helix/docker): not installed — opt-in via `ckit setup --profile terminal` / dev-stack");
     } else {
         ui::ok(&format!("terminal stack: {}", term.join(", ")));
         let kitty_glass = env.xdg_config.join("kitty").join(format!("{}.conf", crate::brand::NS));
@@ -75,12 +75,12 @@ pub fn run() -> Result<()> {
 
     // Fish PATH bootstrap (only relevant if fish is present)
     if which::which("fish").is_ok() {
-        let fish_snippet = env.home.join(".config/fish/conf.d/8sync-path.fish");
+        let fish_snippet = env.home.join(".config/fish/conf.d/ckit-path.fish");
         if fish_snippet.exists() {
             ui::ok(&format!("fish PATH bootstrap: {}", fish_snippet.display()));
         } else {
             ui::warn(&format!(
-                "fish installed but missing {} — re-run `8sync setup`",
+                "fish installed but missing {} — re-run `ckit setup`",
                 fish_snippet.display()
             ));
         }
@@ -106,7 +106,7 @@ pub fn run() -> Result<()> {
     }
     let st = profile::load_state();
     if st.applied.is_empty() {
-        ui::info("profiles: none applied (run `8sync setup`)");
+        ui::info("profiles: none applied (run `ckit setup`)");
     } else {
         ui::ok(&format!("profiles applied: {}", st.applied.join(", ")));
     }
@@ -188,11 +188,11 @@ fn check_portability() {
         }
     }
     // Doc-hygiene summary: stale path refs / oversized docs to fix or delete
-    // (full report: `8sync harness audit`).
+    // (full report: `ckit harness audit`).
     let (stale, oversized) = crate::verbs::harness::audit::stale_summary(&root);
     if stale > 0 || oversized > 0 {
         ui::warn(&format!(
-            "docs: {} stale path(s) / {} oversized — run `8sync harness audit`",
+            "docs: {} stale path(s) / {} oversized — run `ckit harness audit`",
             stale, oversized
         ));
     }
@@ -209,7 +209,7 @@ fn check_ai_engines(home: &std::path::Path) {
         let ver = env_detect::cmd_version("codegraph", &["--version"]).unwrap_or_default();
         ui::ok(&format!("  codegraph {} (local code index)", ver.trim()));
     } else {
-        ui::warn("  codegraph MISSING — run `8sync harness` (STEP 0 falls back to slow grep/read)");
+        ui::warn("  codegraph MISSING — run `ckit harness` (STEP 0 falls back to slow grep/read)");
     }
     let mcp = std::fs::read_to_string(home.join(".omp/agent/mcp.json")).unwrap_or_default();
     for (bin, what) in [
@@ -221,7 +221,7 @@ fn check_ai_engines(home: &std::path::Path) {
             continue;
         }
         if deploy::OPTIONAL_MCPS.contains(&bin) && !deploy::mcp_opted_in(home, bin) {
-            ui::skip(&format!("  {}", bin), &format!("MCP off by default — `8sync harness mcp {} on`", bin));
+            ui::skip(&format!("  {}", bin), &format!("MCP off by default — `ckit harness mcp {} on`", bin));
             continue;
         }
         let has_bin = which::which(bin).is_ok();
@@ -229,25 +229,25 @@ fn check_ai_engines(home: &std::path::Path) {
         if has_bin && registered {
             ui::ok(&format!("  {} present + registered — {}", bin, what));
         } else if has_bin {
-            ui::warn(&format!("  {} installed but NOT in ~/.omp/agent/mcp.json — run `8sync harness`, then `/mcp reload`", bin));
+            ui::warn(&format!("  {} installed but NOT in ~/.omp/agent/mcp.json — run `ckit harness`, then `/mcp reload`", bin));
         } else {
-            ui::warn(&format!("  {} MISSING — run `8sync harness` (auto-installs + registers)", bin));
+            ui::warn(&format!("  {} MISSING — run `ckit harness` (auto-installs + registers)", bin));
         }
     }
     let cfg = std::fs::read_to_string(home.join(".omp/agent/config.yml")).unwrap_or_default();
     if cfg.contains("backend: mnemopi") {
         ui::ok("  mnemopi memory ON — recall/retain across sessions (`/memory view`)");
     } else {
-        ui::warn("  mnemopi memory OFF — `8sync harness` enables deep project recall (API-only)");
+        ui::warn("  mnemopi memory OFF — `ckit harness` enables deep project recall (API-only)");
     }
     if deploy::mcp_opted_out(home, "serena") {
         ui::skip("  serena", "in disabledServers — switched off by the user");
     } else if !deploy::mcp_opted_in(home, "serena") {
-        ui::skip("  serena", "MCP off by default — `8sync harness mcp serena on`");
+        ui::skip("  serena", "MCP off by default — `ckit harness mcp serena on`");
     } else if mcp.contains("\"serena\"") && which::which("uvx").is_ok() {
         ui::ok("  serena registered + runnable via uvx — LSP symbol intel (mcp__serena_find_symbol/…)");
     } else {
-        ui::warn("  serena NOT registered/runnable (uvx + mcp.json) — run `8sync harness`");
+        ui::warn("  serena NOT registered/runnable (uvx + mcp.json) — run `ckit harness`");
     }
     let hooks = home.join(".omp/agent/hooks/pre");
     for name in ["recall.ts", "code-intel.ts"] {
@@ -255,21 +255,21 @@ fn check_ai_engines(home: &std::path::Path) {
         if path.exists() {
             ui::ok(&format!("  hook ON — {}", path.display()));
         } else {
-            ui::warn(&format!("  hook missing — {} (fix: `8sync harness`)", path.display()));
+            ui::warn(&format!("  hook missing — {} (fix: `ckit harness`)", path.display()));
         }
     }
     let caps = home.join(".omp/capabilities.md");
     if caps.exists() {
         ui::ok("  omp capabilities snapshot present — advisor/inspect_image/vision surface captured (`~/.omp/capabilities.md`)");
     } else {
-        ui::info("  omp capabilities snapshot: run `8sync harness` to capture omp's live surface");
+        ui::info("  omp capabilities snapshot: run `ckit harness` to capture omp's live surface");
     }
     let reg = crate::brand::config_dir(home).join("local-models.tsv");
     if let Ok(raw) = std::fs::read_to_string(&reg) {
         let n = raw.lines().filter(|l| !l.trim().is_empty()).count();
         if n > 0 {
             ui::ok(&format!(
-                "  local GGUF models: {} registered (mistral.rs → omp) — `8sync harness add-local-model list`",
+                "  local GGUF models: {} registered (mistral.rs → omp) — `ckit harness add-local-model list`",
                 n
             ));
         }

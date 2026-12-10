@@ -27,4 +27,4 @@ If `pandoc`/LaTeX isn't installed, say so explicitly rather than claiming the ex
 
 ## Existing PDF/image artifacts
 
-Use `read <path-or-url>` — PDFs are extracted to text directly; images are decoded inline. For a project already using `8sync`, prefer `8sync pdf-img <file>` (PDF page → PNG) or `8sync diff-img` (git diff → PNG) over raw `pandoc`/`convert` shell-outs when those verbs are available.
+Use `read <path-or-url>` — PDFs are extracted to text directly; images are decoded inline. For a project already using `ckit`, prefer `ckit pdf-img <file>` (PDF page → PNG) or `ckit diff-img` (git diff → PNG) over raw `pandoc`/`convert` shell-outs when those verbs are available.

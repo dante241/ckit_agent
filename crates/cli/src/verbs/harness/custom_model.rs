@@ -1,4 +1,4 @@
-//! `8sync harness add-model <provider/model> --url <baseUrl> [flags]` — register a
+//! `ckit harness add-model <provider/model> --url <baseUrl> [flags]` — register a
 //! REMOTE model that omp's fetched catalog lacks (or lists with null metadata —
 //! e.g. a brand-new `xai/grok-4.5` that shows `context: -`, `max-out: -`) as a
 //! full custom provider in `~/.omp/agent/models.yml`, so it appears in `/model`
@@ -10,7 +10,7 @@
 //! rejects a metadata-only merge with "baseUrl is required"), so `--url` is
 //! mandatory. The model selector omp exposes is `<providerKey>/<modelId>`.
 //!
-//! A TSV registry (`~/.config/8sync/custom-models.tsv`) is the source of truth we
+//! A TSV registry (`~/.config/ckit/custom-models.tsv`) is the source of truth we
 //! regenerate a managed sentinel block from — so it coexists with the
 //! local-models block and the 9router gateway providers, and survives
 //! `gateway apply` / `add-local-model` re-syncs (each strips only its own block).
@@ -23,8 +23,8 @@ use crate::{env_detect, ui};
 /// Sentinel markers wrapping the managed custom-model block inside models.yml.
 /// Two-space indent so the block sits under the top-level `providers:` map.
 pub(crate) const BLOCK_BEGIN: &str =
-    "  # >>> 8sync:custom-models (managed by `8sync harness add-model`) >>>";
-pub(crate) const BLOCK_END: &str = "  # <<< 8sync:custom-models <<<";
+    "  # >>> ckit:custom-models (managed by `ckit harness add-model`) >>>";
+pub(crate) const BLOCK_END: &str = "  # <<< ckit:custom-models <<<";
 
 /// Optional per-model attributes parsed from CLI flags (`--url`, `--key`, …).
 pub(crate) struct Flags {
@@ -59,7 +59,7 @@ pub(crate) fn harness_add_model(env: &env_detect::Env, args: &[String], flags: F
         Some("rm") | Some("remove") => match args.get(1) {
             Some(sel) => remove(env, sel),
             None => {
-                ui::warn("usage: 8sync harness add-model rm <provider/model>");
+                ui::warn("usage: ckit harness add-model rm <provider/model>");
                 Ok(())
             }
         },
@@ -74,7 +74,7 @@ pub(crate) fn harness_add_model(env: &env_detect::Env, args: &[String], flags: F
 /// Add (or replace) a remote model, then regenerate the managed block and verify
 /// omp still loads the config (a bad `--think`/`--api` combo can be rejected).
 fn add(env: &env_detect::Env, selector: &str, flags: Flags) -> Result<()> {
-    ui::header("8sync harness add-model — register a remote model with omp");
+    ui::header("ckit harness add-model — register a remote model with omp");
 
     let (provider, model_id) = split_selector(selector)?;
     let selector = format!("{provider}/{model_id}");
@@ -87,7 +87,7 @@ fn add(env: &env_detect::Env, selector: &str, flags: Flags) -> Result<()> {
         .ok_or_else(|| {
             anyhow::anyhow!(
                 "--url <baseUrl> is required (omp rejects custom models without it)\n  \
-                 e.g. 8sync harness add-model {selector} --url https://api.x.ai/v1 --key $XAI_API_KEY"
+                 e.g. ckit harness add-model {selector} --url https://api.x.ai/v1 --key $XAI_API_KEY"
             )
         })?
         .to_string();
@@ -139,17 +139,17 @@ fn add(env: &env_detect::Env, selector: &str, flags: Flags) -> Result<()> {
     );
     validate_loads(&selector);
     println!();
-    ui::info(&format!("use:  8sync ai --model {selector} \"…\"   ·   or pick it in omp's /model"));
-    ui::info(&format!("main: 8sync harness model default {selector}   (route omp to it)"));
-    ui::info(&format!("list: 8sync harness add-model list   ·   rm: … rm {selector}"));
+    ui::info(&format!("use:  ckit ai --model {selector} \"…\"   ·   or pick it in omp's /model"));
+    ui::info(&format!("main: ckit harness model default {selector}   (route omp to it)"));
+    ui::info(&format!("list: ckit harness add-model list   ·   rm: … rm {selector}"));
     Ok(())
 }
 
 fn list(env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync harness add-model — registered remote models");
+    ui::header("ckit harness add-model — registered remote models");
     let reg = load_registry(env);
     if reg.is_empty() {
-        ui::info("none — add one: 8sync harness add-model <provider/model> --url <baseUrl> [--key K]");
+        ui::info("none — add one: ckit harness add-model <provider/model> --url <baseUrl> [--key K]");
         return Ok(());
     }
     for m in &reg {
@@ -165,7 +165,7 @@ fn list(env: &env_detect::Env) -> Result<()> {
         );
     }
     println!();
-    ui::info("use: 8sync ai --model <provider/model> \"…\"   ·   rm: 8sync harness add-model rm <provider/model>");
+    ui::info("use: ckit ai --model <provider/model> \"…\"   ·   rm: ckit harness add-model rm <provider/model>");
     Ok(())
 }
 
@@ -317,16 +317,19 @@ fn sync_models_yml(env: &env_detect::Env, reg: &[CustomModel]) -> Result<()> {
     super::local_model::write_models_yml(&path, &merged)
 }
 
-/// Remove the managed custom-models sentinel block (if present) from a body.
+/// Remove the managed custom-models sentinel block (if present) from a body,
+/// including one written with the earlier `8sync` markers.
 pub(crate) fn strip_block(s: &str) -> String {
+    let (old_begin, old_end) = (crate::brand::legacy_marker(BLOCK_BEGIN), crate::brand::legacy_marker(BLOCK_END));
     let mut out = String::new();
     let mut skip = false;
     for line in s.lines() {
-        if line.trim_end() == BLOCK_BEGIN {
+        let t = line.trim_end();
+        if t == BLOCK_BEGIN || t == old_begin {
             skip = true;
             continue;
         }
-        if line.trim_end() == BLOCK_END {
+        if t == BLOCK_END || t == old_end {
             skip = false;
             continue;
         }
@@ -409,23 +412,23 @@ fn validate_loads(selector: &str) {
         for l in combined.lines().filter(|l| l.contains("error") || l.contains("required")) {
             println!("    {}", l.trim());
         }
-        ui::info(&format!("fix or drop it: 8sync harness add-model rm {selector}  (try without --think)"));
+        ui::info(&format!("fix or drop it: ckit harness add-model rm {selector}  (try without --think)"));
     } else if combined.contains(selector) {
         ui::ok("omp loaded the config — model is live in the catalog");
     }
 }
 
 fn usage() {
-    ui::header("8sync harness add-model — register a remote model omp's catalog lacks");
-    println!("  add : 8sync harness add-model <provider/model> --url <baseUrl> [flags]");
-    println!("  list: 8sync harness add-model list");
-    println!("  rm  : 8sync harness add-model rm <provider/model>");
+    ui::header("ckit harness add-model — register a remote model omp's catalog lacks");
+    println!("  add : ckit harness add-model <provider/model> --url <baseUrl> [flags]");
+    println!("  list: ckit harness add-model list");
+    println!("  rm  : ckit harness add-model rm <provider/model>");
     println!();
     println!("  flags: --url <baseUrl>   (required)   --key <apiKey | $<PROVIDER>_API_KEY>");
     println!("         --api openai|anthropic (default openai)   --ctx <N>   --max <N>");
     println!("         --vision (accept images)   --think (bare = FULL range minimal…xhigh · or \"low,medium,high\" · off)");
     println!();
-    ui::info("e.g. 8sync harness add-model xai/grok-4.5 --url https://api.x.ai/v1 --key $XAI_API_KEY --ctx 256000 --max 32000 --think");
+    ui::info("e.g. ckit harness add-model xai/grok-4.5 --url https://api.x.ai/v1 --key $XAI_API_KEY --ctx 256000 --max 32000 --think");
     ui::info("Writes a custom provider into ~/.omp/agent/models.yml; selector = <provider>/<model>.");
-    ui::info("For a local GGUF instead, use `8sync harness add-local-model`.");
+    ui::info("For a local GGUF instead, use `ckit harness add-local-model`.");
 }

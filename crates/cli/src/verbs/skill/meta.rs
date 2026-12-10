@@ -4,14 +4,14 @@ use std::path::Path;
 
 use crate::ui;
 
-/// Minimal Agent-Skills frontmatter projection used by 8sync.
+/// Minimal Agent-Skills frontmatter projection used by ckit.
 pub(crate) struct SkillMeta {
     pub(crate) name: String,
     pub(crate) description: String,
 }
 
 /// Parse YAML frontmatter at the top of `skill_md`. Supports the two fields
-/// 8sync cares about (`name`, `description`), single-line or double-quoted.
+/// ckit cares about (`name`, `description`), single-line or double-quoted.
 /// Returns Ok(None) when the file has no frontmatter (i.e. doesn't start with
 /// `---`) — caller decides whether that's fatal.
 pub(crate) fn read_skill_meta(skill_md: &Path) -> Result<Option<SkillMeta>> {

@@ -5,7 +5,7 @@ description: VTiger/PHP skill routing table for this repo — which project skil
 
 # Force Load — VTiger/PHP routing
 
-**Bootstrap source of truth = `AGENTS.md`** (core skills `codegraph` → `karpathy-guidelines` → `ponytail` → `8sync-cli`, all global: `skill://<name>`) + `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first, memory, STATE/KNOWLEDGE, doc-hygiene). This skill does not repeat them; it only routes VTiger/PHP tasks to project skills.
+**Bootstrap source of truth = `AGENTS.md`** (core skills `codegraph` → `karpathy-guidelines` → `ponytail` → `ckit-cli`, all global: `skill://<name>`) + `~/.omp/agent/APPEND_SYSTEM.md` (code-intel first, memory, STATE/KNOWLEDGE, doc-hygiene). This skill does not repeat them; it only routes VTiger/PHP tasks to project skills.
 
 ## Code intelligence first
 - codegraph: `.codegraph/` already exists and the MCP server's watcher keeps it current during a session — `codegraph status` / `codegraph sync` if it looks stale (`codegraph index .` rebuilds from scratch; only when `.codegraph/` is missing). Query via CLI `codegraph query|node|callers|callees|impact`; `mcp__codegraph_explore` only for call flow across files.

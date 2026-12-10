@@ -6,10 +6,10 @@ use crate::ui;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync pdf-img doc.pdf                       render every page → /tmp/8sync-pdf/page-*.png
-      8sync pdf-img doc.pdf --page 3              render only page 3
-      8sync pdf-img spec.pdf -o /tmp/spec         custom output directory
-      8sync pdf-img book.pdf --page 12 -o /tmp/p  render one page to a custom dir
+      ckit pdf-img doc.pdf                       render every page → /tmp/ckit-pdf/page-*.png
+      ckit pdf-img doc.pdf --page 3              render only page 3
+      ckit pdf-img spec.pdf -o /tmp/spec         custom output directory
+      ckit pdf-img book.pdf --page 12 -o /tmp/p  render one page to a custom dir
 
     USE CASE
       Convert PDF pages to PNGs so omp can read figures, diagrams, scanned docs
@@ -26,7 +26,7 @@ pub struct Args {
     #[arg(long)]
     pub page: Option<u32>,
     /// Output directory (will be created).
-    #[arg(short, long, default_value = "/tmp/8sync-pdf")]
+    #[arg(short, long, default_value = "/tmp/ckit-pdf")]
     pub output: String,
 }
 

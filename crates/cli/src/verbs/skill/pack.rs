@@ -6,7 +6,7 @@
 //! loads as an extension package; next to it `~/.omp/shared/<group>/personal/` holds
 //! the user's own skills for that repo family (ckit creates it, never writes in it).
 //! A project opts in through `extensions` in its `.omp/settings.json`, which lists
-//! both. omp reads `skills/`, `commands/`, `rules/` and `agents/` itself, so `8sync up`
+//! both. omp reads `skills/`, `commands/`, `rules/` and `agents/` itself, so `ckit up`
 //! refreshing the store updates every project at once. A real file of the same
 //! name under a project's `.omp/` overrides the pack copy. Packs are never global:
 //! their always-on rules belong only to the repos that list them.
@@ -94,7 +94,7 @@ pub(crate) fn install_pack(home: &Path, root: &Path, name: &str, force: bool) ->
 /// Install every pack this project lists in `agents/skills.toml` that is not an
 /// omp extension of it yet (fresh clone, a pre-extension copy/link install, or a
 /// v0.1.48 store path). Once installed it only re-asserts the git exclude, so
-/// `8sync .` can run it on each launch. Local edits are kept.
+/// `ckit .` can run it on each launch. Local edits are kept.
 pub(crate) fn ensure_listed_packs(home: &Path, root: &Path) {
     for pk in discover_packs() {
         if !is_pack_installed(root, &pk.name) {
@@ -145,7 +145,7 @@ pub(crate) fn refresh_stores(home: &Path) {
 
 /// Move a v0.1.48 store (`<config>/packs/<name>` + its lock) to `<shared>/pack`,
 /// keeping local edits. Projects still listing the old path are re-pointed by
-/// `ensure_listed_packs` on their next `8sync .` / harness run.
+/// `ensure_listed_packs` on their next `ckit .` / harness run.
 fn move_legacy_store(home: &Path, name: &str) {
     let old = legacy_store_dir(home, name);
     if !old.is_dir() {
@@ -501,7 +501,7 @@ fn global_settings(home: &Path) -> PathBuf {
 /// Undo every global pack install of older versions: the `~/.omp` copies, every
 /// `pack-global:` row of `registry` (the global `skills.toml`) and every pack
 /// store in `~/.omp/agent/settings.json` `extensions`. Run by `harness`
-/// init/up/global, so `8sync up` migrates each machine.
+/// init/up/global, so `ckit up` migrates each machine.
 pub(crate) fn retire_global_packs(home: &Path, registry: &Path) {
     remove_legacy_global_copies(home);
     let mut reg = super::discover::read_registry(registry);

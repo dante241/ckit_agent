@@ -22,7 +22,7 @@ const ROLE_HINTS: Record<string, string> = {
   default: "dự phòng", plan: "lên kế hoạch", smol: "việc nhỏ", slow: "suy nghĩ sâu", vision: "ảnh",
 };
 const TASK_HINTS: Record<string, string> = {
-  plan: "Board: kế hoạch, điều phối", review: "Board: review, test", debug: "8sync ai", code: "Board: phát triển", trivial: "8sync ai",
+  plan: "Board: kế hoạch, điều phối", review: "Board: review, test", debug: "ckit ai", code: "Board: phát triển", trivial: "ckit ai",
 };
 
 /** `anthropic/claude-opus-5-5:medium` → name `claude-opus-5-5`, effort `medium`, provider `anthropic`. */

@@ -1,5 +1,5 @@
-# ~/.config/helix/config.toml — deployed by `8sync setup` only if you have none.
-# Edit freely; 8sync never overwrites an existing helix config.
+# ~/.config/helix/config.toml — deployed by `ckit setup` only if you have none.
+# Edit freely; ckit never overwrites an existing helix config.
 theme = "base16_transparent"
 
 [editor]

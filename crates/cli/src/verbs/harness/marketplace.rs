@@ -5,7 +5,7 @@
 //!   • MCP — official registry (`registry.modelcontextprotocol.io`) + Smithery
 //!     (`registry.smithery.ai`).
 //!   • Skills — GitHub repo search (`api.github.com/search/repositories`),
-//!     ranked by stars; installable via the existing `8sync skill add <url>`.
+//!     ranked by stars; installable via the existing `ckit skill add <url>`.
 //!
 //! HTTP goes through `curl` shell-out (project rule: no `reqwest`, keep the
 //! binary small). Results are normalized to one `Entry` shape and cached under
@@ -81,7 +81,7 @@ fn curl_json(url: &str) -> Result<serde_json::Value, String> {
             "--max-time",
             "12",
             "-A",
-            "8sync-harness-marketplace",
+            "ckit-harness-marketplace",
             "-H",
             "Accept: application/json",
             url,
@@ -401,7 +401,7 @@ fn fetch_skills_github(search: &str) -> Vec<serde_json::Value> {
             r.get("stargazers_count").and_then(|v| v.as_u64()).unwrap_or(0),
             r.get("pushed_at").and_then(|v| v.as_str()).unwrap_or(""),
             r.get("html_url").and_then(|v| v.as_str()).unwrap_or(""),
-            // `8sync skill add <url>` handles collection-aware clone.
+            // `ckit skill add <url>` handles collection-aware clone.
             serde_json::json!({ "type": "skill", "spec": r.get("html_url").and_then(|v| v.as_str()).unwrap_or(clone) }),
         ));
     }
@@ -456,7 +456,7 @@ fn fetch_mcp_mcpso(search: &str) -> Vec<serde_json::Value> {
         format!("https://mcp.so/search?q={}", urlencoding::encode(search))
     };
     let html = match std::process::Command::new("curl")
-        .args(["-s", "--max-time", "12", "-A", "8sync-harness-marketplace", &url])
+        .args(["-s", "--max-time", "12", "-A", "ckit-harness-marketplace", &url])
         .output()
     {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),

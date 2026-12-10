@@ -9,7 +9,7 @@ description: Use this skill when the user asks "what are people saying about X",
 actually say about any topic across Reddit, X, YouTube, TikTok, Hacker News, Polymarket, GitHub,
 Bluesky and the web — scored by upvotes/likes/odds, then synthesized into one cited brief.
 
-It is **NOT bundled with 8sync** — it ships its own Python engine (`scripts/last30days.py`) and is
+It is **NOT bundled with ckit** — it ships its own Python engine (`scripts/last30days.py`) and is
 installed through the host's skill mechanism. This doc tells you when to reach for it and how it is
 invoked; the authoritative runtime contract lives in the upstream `SKILL.md` inside the install dir.
 

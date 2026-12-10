@@ -1,8 +1,8 @@
 # Wallpapers
 
-`8sync setup` deploys the default terminal/desktop wallpaper to
-`~/.config/8sync/wallpaper.png` and points the kitty glass theme
-(`~/.config/kitty/8sync.conf`) at it.
+`ckit setup` deploys the default terminal/desktop wallpaper to
+`~/.config/ckit/wallpaper.png` and points the kitty glass theme
+(`~/.config/kitty/ckit.conf`) at it.
 
 Resolution order (see `crates/cli/src/verbs/setup.rs::deploy_wallpaper`):
 

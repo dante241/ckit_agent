@@ -1,12 +1,12 @@
-//! `8sync skill update [name]` — re-pull registered skills from their recorded
-//! source in `~/.config/8sync/skills.toml`.
+//! `ckit skill update [name]` — re-pull registered skills from their recorded
+//! source in `~/.config/ckit/skills.toml`.
 //!
 //! Sources are handled by kind: git URLs are cloned shallow (deduped per URL —
 //! a collection repo is fetched once and all its sub-skills reinstalled),
 //! `builtin:` redeploys the embedded asset tree, `path:` re-ensures the symlink.
 //! Every source is best-effort: a single failure (offline, no `git`, repo gone)
 //! warns and is skipped; the command still exits 0. The core bundled skills are
-//! NOT touched here — refresh those with `8sync harness init`.
+//! NOT touched here — refresh those with `ckit harness init`.
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -27,7 +27,7 @@ pub(crate) fn update_skills(
     filter: Option<&str>,
     packs: Option<bool>,
 ) -> Result<()> {
-    ui::header("8sync skill update");
+    ui::header("ckit skill update");
     // Global registry (machine-local) ∪ project manifest (agents/skills.toml,
     // committed) — the manifest is what makes skills reproducible on a new machine.
     // Packs come only from the project manifest. `pack:` rows in the global registry
@@ -43,7 +43,7 @@ pub(crate) fn update_skills(
         }
     }
     if reg.is_empty() {
-        ui::info("no registered skills — `8sync skill add <url>` (or commit agents/skills.toml)");
+        ui::info("no registered skills — `ckit skill add <url>` (or commit agents/skills.toml)");
         return Ok(());
     }
     let omp_skills = env.home.join(".omp/skills");
@@ -65,7 +65,7 @@ pub(crate) fn update_skills(
     for url in &git_urls {
         let url_seg = url.trim_end_matches(".git").rsplit('/').next().unwrap_or(url);
         // Explicit ask for this exact collection (by URL or repo segment) →
-        // install every sub-skill it contains. Otherwise (bulk `8sync
+        // install every sub-skill it contains. Otherwise (bulk `ckit
         // harness` run with filter=None, or a filter naming a DIFFERENT
         // skill/repo) a sub-skill is only (re)installed when it already has
         // its own registry key — a collection repo must not silently grow
@@ -208,7 +208,7 @@ pub(crate) fn update_skills(
         inject_subfolder_indexes(root)?;
     }
     // Persist the union to the committed project manifest so a fresh machine
-    // (empty global registry) re-pulls the same skills via `8sync harness`.
+    // (empty global registry) re-pulls the same skills via `ckit harness`.
     if let Some(pm) = &proj_manifest {
         let _ = discover::write_registry(pm, &reg);
     }

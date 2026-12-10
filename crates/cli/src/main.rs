@@ -204,7 +204,7 @@ fn main() -> Result<()> {
 /// Identity fast-path on the default build so help output is byte-for-byte
 /// unchanged. One interception point covers `HELP_AFTER` + all verb EXAMPLES.
 fn rebrand_cmd(mut cmd: clap::Command) -> clap::Command {
-    if brand::CMD == "8sync" && brand::NS == "8sync" {
+    if brand::CMD == "ckit" && brand::NS == "ckit" {
         return cmd;
     }
     let re = |s: String| brand::render(&s).into_owned();

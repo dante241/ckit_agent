@@ -3,12 +3,12 @@
 > **Load FILE NÀY ĐẦU TIÊN ở mọi subcommand** (`new`/`plan`/`go`/`ship`/`--auto`), TRƯỚC khi làm việc. Với subcommand khác `new`: đọc ACTIVE+STATE+config trước rồi load file này. Riêng `new`: chưa có ACTIVE/STATE thì đọc config nếu có, load file này, rồi scaffold ACTIVE/STATE.
 > Đây là "hợp đồng luôn áp" — gom các luật rải rác trong SKILL.md và từng reference. Reference khác chỉ thêm bước RIÊNG của subcommand, KHÔNG lặp lại luật ở đây.
 >
-> **Đã lược cho 8sync (repo-agnostic):** R2 (routing model 4-slot của Claude-Code), R4 (audit brace ngôn ngữ cụ thể), R9 (cập nhật ticket quản-lý-dự-án ngoài), R11 (comment convention gắn ticket-ID) đã bị BỎ HẲN — chúng gắn chặt vào 1 repo/1 ngôn ngữ và không portable. R-number của các luật còn lại GIỮ NGUYÊN để cross-reference cũ vẫn resolve.
+> **Đã lược cho ckit (repo-agnostic):** R2 (routing model 4-slot của Claude-Code), R4 (audit brace ngôn ngữ cụ thể), R9 (cập nhật ticket quản-lý-dự-án ngoài), R11 (comment convention gắn ticket-ID) đã bị BỎ HẲN — chúng gắn chặt vào 1 repo/1 ngôn ngữ và không portable. R-number của các luật còn lại GIỮ NGUYÊN để cross-reference cũ vẫn resolve.
 
 ## R1 — config.X là chỉ thị cho ORCHESTRATOR, resolve về literal trước khi dùng
 
 `config.X` (đọc từ `agents/planning/config.json`) là tham số cho orchestrator (main thread), **KHÔNG phải chuỗi đưa cho subagent**. Subagent KHÔNG đọc được config.json và KHÔNG kế thừa context — nó chỉ thấy prompt bạn soạn. Vì vậy:
-- **Vai/role** → orchestrator tự chọn `agent: <role>` khi spawn `task` (xem bảng **Agent theo vai** dưới). Subagent không cần biết role của chính nó; model do omp chọn qua `~/.config/8sync/models.toml`.
+- **Vai/role** → orchestrator tự chọn `agent: <role>` khi spawn `task` (xem bảng **Agent theo vai** dưới). Subagent không cần biết role của chính nó; model do omp chọn qua `~/.config/ckit/models.toml`.
 - **Tham số nội dung** (workflow.review_dimensions, tier, convention, ticket…) → nhúng **giá trị thật** vào prompt (vd "review dimension: security"). TUYỆT ĐỐI không viết chữ `config.workflow.review_dimensions` vào prompt subagent.
 - Thiếu key → dùng default rồi cảnh báo user.
 
@@ -54,7 +54,7 @@ Mỗi phase có 🎯 Goal + ✅ Acceptance Criteria (AC-NN, đo được) trong 
 
 Commit **atomic mỗi task xong** trong `go`: sau `engine_verify` PASS → `engine_advance {taskId, commit:true, files:[đúng các file task đã sửa/tạo], message}` — engine chỉ stage + commit các file đó (KHÔNG `git add -A`, vì task khác đang dev song song; engine từ chối commit cả tree khi còn task khác đang chạy). Self-report "xong" KHÔNG phải tín hiệu dừng. Message theo Conventional Commits, **tiếng Anh**, milestone/task ở ĐẦU: `<type>: M<x> - T<n> <English description>` (`type` ∈ feat/fix/docs/refactor; KHÔNG `[<Category>]` prefix), no AI ref.
 - **Feature branch + ticket là TUỲ CHỌN** (`STATE.branch`/`STATE.ticket` có thể trống — KHÔNG ép tạo nhánh/ticket ở `new`). Nếu user muốn 1 feature branch lớn → verify `git branch --show-current` khớp `STATE.branch` trước khi commit.
-- **KHÔNG `git push` / mở PR** trừ khi user yêu cầu rõ (convention 8sync). Commit local làm checkpoint.
+- **KHÔNG `git push` / mở PR** trừ khi user yêu cầu rõ (convention ckit). Commit local làm checkpoint.
 - Ghi commit hash vào STATE.Log dòng task để `ship`/revert truy ngược.
 
 ## R10 — Code-intelligence FIRST (mọi lookup code, ÁP DỤNG CẢ SUBAGENT — bắt buộc, không tuỳ chọn)
@@ -64,7 +64,7 @@ Mọi thao tác TÌM/HIỂU/ĐỊNH VỊ code (không phải sắp EDIT ngay) �
 MCP tool là **lệnh `bash`**, KHÔNG phải top-level tool: `<tool> --help` một lần, rồi gọi với flag hoặc `-j '<json>'` (vd `mcp__codegraph_explore -j '{"query":"…"}'`). Chỉ gọi server có trong danh sách "MCP Tool Commands" của session.
 
 1. **codegraph** — CLI trước, lệnh rẻ nhất trả lời được thì dùng: `codegraph query "<tên>"` (path:line) · `codegraph node <file> --symbols-only` (outline) · `codegraph node <symbol>` (source + caller/callee) · `codegraph callers|callees|impact <symbol>`. `mcp__codegraph_explore` (~50 KB source mỗi lệnh) CHỈ cho luồng gọi qua nhiều file hoặc vùng code lạ — không dùng để định vị hay đọc một symbol. Skill: `~/.omp/skills/codegraph/SKILL.md`.
-2. **codebase-memory-mcp / serena** — mặc định TẮT (bật: `8sync harness mcp <tên> on`). Chỉ khi session liệt kê chúng: `mcp__codebase_memory_mcp_search_graph` / `…_trace_path` / `…_get_architecture`, `mcp__serena_find_symbol` / `…_find_referencing_symbols`. Không có → codegraph + `lsp`, KHÔNG loay hoay grep. Chỉ `read` raw file khi SẮP SỬA nó (read-before-edit) — KHÔNG dùng read/grep để survey.
+2. **codebase-memory-mcp / serena** — mặc định TẮT (bật: `ckit harness mcp <tên> on`). Chỉ khi session liệt kê chúng: `mcp__codebase_memory_mcp_search_graph` / `…_trace_path` / `…_get_architecture`, `mcp__serena_find_symbol` / `…_find_referencing_symbols`. Không có → codegraph + `lsp`, KHÔNG loay hoay grep. Chỉ `read` raw file khi SẮP SỬA nó (read-before-edit) — KHÔNG dùng read/grep để survey.
 3. Output lớn (>~300 dòng: log/diff/test dump/kết quả research) → tóm tắt phần liên quan TRƯỚC khi đưa vào context/báo cáo — không dump thô.
 
 **Subagent KHÔNG tự biết luật này** (không đọc APPEND_SYSTEM, không kế thừa session context — chỉ thấy prompt bạn soạn, giống R3). Khi spawn BẤT KỲ subagent nào cần tìm/hiểu code, prompt BẮT BUỘC nhúng 2 lớp:

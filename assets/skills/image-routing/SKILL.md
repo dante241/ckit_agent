@@ -43,28 +43,28 @@ Two directions, one rule: **pick the modality that fits the content.**
 | Codegraph / call- or dep-graph / tree | **image** | structure ≪ its adjacency-list text (vision)   |
 | Architecture / diagram / mermaid      | **image** | layout is the information                       |
 | Rendered UI / dashboard review        | **image** | one shot ≪ DOM + styles                        |
-| Long PDF (> 5 pages, figures/scans)   | **image** | `8sync pdf-img <file>`                          |
-| Git diff > 300 lines                  | **text**  | `git diff --stat`, then per-file slices — `8sync diff-img` is still a no-op stub |
+| Long PDF (> 5 pages, figures/scans)   | **image** | `ckit pdf-img <file>`                          |
+| Git diff > 300 lines                  | **text**  | `git diff --stat`, then per-file slices — `ckit diff-img` is still a no-op stub |
 | Terminal output                       | text      | already text                                   |
 
 ## Tools
 
-- **`8sync shot <url|file>`** — bundled/system Chromium → PNG. Renders any URL incl. `8sync harness web`
+- **`ckit shot <url|file>`** — bundled/system Chromium → PNG. Renders any URL incl. `ckit harness web`
   pages, or local HTML. Needs Chromium on PATH (on this macOS box it is absent → use the omp `browser`
   eval global instead: `tab = await browser.open(url)` → `tab.screenshot(...)`).
-- **`8sync pdf-img <file>`** — PDF pages → PNGs (poppler).
+- **`ckit pdf-img <file>`** — PDF pages → PNGs (poppler).
 - **Memory the OCR-Memory way** (arXiv 2604.26622): use an image to LOCATE a segment (the graph /
   an indexed page), then fetch the CONTENT as exact text from codegraph or the file.
   Image to find, text to read — never OCR precise content back out of a picture.
 
 ## Examples
 
-Review a UI: `8sync shot http://localhost:3000/login` → one PNG instead of `LoginScreen.tsx` +
+Review a UI: `ckit shot http://localhost:3000/login` → one PNG instead of `LoginScreen.tsx` +
 styles (~8k tok). Text-only model: pass the PNG through model-native/built-in vision → text.
 
-Grok the architecture (vision model): boot `8sync harness web`, then
-`8sync shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png` — **`?shot=1` = canvas-only**
+Grok the architecture (vision model): boot `ckit harness web`, then
+`ckit shot 'http://127.0.0.1:8731/codegraph?shot=1' -o /tmp/cg.png` — **`?shot=1` = canvas-only**
 (the React-Flow package graph full-viewport, big + legible, ~2k vision tokens). Never full-page-capture
 that page: clusters/hotspots/search are exact text via `/api/codegraph/overview|search|trace`. Then for
 a precise change, read the exact file slice as text. Non-vision model: read node positions from the
-shot with `8sync locate /tmp/cg.png "<node label>"` (needs the one-time `8sync locate --setup` — see locate-anything skill).
+shot with `ckit locate /tmp/cg.png "<node label>"` (needs the one-time `ckit locate --setup` — see locate-anything skill).

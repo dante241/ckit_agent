@@ -6,13 +6,13 @@ use crate::ui;
 #[derive(ClapArgs, Debug)]
 #[command(after_help = indoc::indoc! {"
     EXAMPLES
-      8sync run                  run the default recipe (`dev` for npm/cargo projects)
-      8sync run dev              start the dev server  (cargo run | npm/pnpm/bun dev)
-      8sync run build            build the project     (cargo build | npm build)
-      8sync run test             run the test suite    (cargo test | npm test)
-      8sync run fmt              format the code       (cargo fmt | npm run fmt)
-      8sync run lint             lint the code         (cargo clippy | npm run lint)
-      8sync run \"echo hi\"        no recipe? falls back to plain shell
+      ckit run                  run the default recipe (`dev` for npm/cargo projects)
+      ckit run dev              start the dev server  (cargo run | npm/pnpm/bun dev)
+      ckit run build            build the project     (cargo build | npm build)
+      ckit run test             run the test suite    (cargo test | npm test)
+      ckit run fmt              format the code       (cargo fmt | npm run fmt)
+      ckit run lint             lint the code         (cargo clippy | npm run lint)
+      ckit run \"echo hi\"        no recipe? falls back to plain shell
 
     PROJECT DETECTION
       · Cargo.toml present  → uses `cargo <recipe>`

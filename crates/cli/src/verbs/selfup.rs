@@ -20,7 +20,7 @@ const CHECK_INTERVAL: Duration = Duration::from_secs(6 * 3600); // 6h
 fn cache_dir() -> PathBuf {
     dirs::cache_dir()
         .unwrap_or_else(|| std::env::temp_dir())
-        .join("8sync")
+        .join("ckit")
 }
 
 fn last_check_file() -> PathBuf { cache_dir().join("last_check") }

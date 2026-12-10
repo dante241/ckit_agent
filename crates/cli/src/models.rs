@@ -1,9 +1,9 @@
 //! Adaptive model routing for omp.
 //!
-//! Reads `~/.config/8sync/models.toml` (falling back to the embedded default
+//! Reads `~/.config/ckit/models.toml` (falling back to the embedded default
 //! `assets/configs/models.toml`), classifies a prompt into a task class, and
 //! emits omp CLI flags (`--model` + `--plan`/`--smol`/`--slow`). omp owns the
-//! actual model catalog and resolution (fuzzy match); 8sync only steers which
+//! actual model catalog and resolution (fuzzy match); ckit only steers which
 //! model omp uses per prompt instead of hard-fixing a single `default`.
 
 use serde::{Deserialize, Serialize};
@@ -17,8 +17,8 @@ pub struct ModelConfig {
     pub tasks: BTreeMap<String, String>,
     /// Enable omp's `--advisor` passive per-turn reviewer. Default ON (skipped
     /// for trivial prompts to stay token-optimal). Opt out: top-level
-    /// `advisor = false` in models.toml (`8sync harness model advisor off`), or
-    /// `--no-advisor` on `8sync ai` / `8sync .` / `8sync new` for one launch.
+    /// `advisor = false` in models.toml (`ckit harness model advisor off`), or
+    /// `--no-advisor` on `ckit ai` / `ckit .` / `ckit new` for one launch.
     #[serde(default = "advisor_default")]
     pub advisor: bool,
 }
@@ -100,7 +100,7 @@ impl ModelConfig {
     }
 
     /// omp flags for a fresh prompt: `--model <classified>` + role flags.
-    /// `override_model` (from `8sync ai --model X`) wins for the main model.
+    /// `override_model` (from `ckit ai --model X`) wins for the main model.
     /// Empty values are skipped so omp keeps its own defaults.
     pub fn omp_flags(&self, prompt: &str, override_model: Option<&str>) -> Vec<String> {
         let class = classify(prompt);
@@ -147,13 +147,13 @@ impl ModelConfig {
     ///
     /// Intentionally does NOT emit `--model`: on `--continue` omp restores the
     /// model saved in the session, and a CLI `--model` would override it every
-    /// launch — so `8sync .` would silently reset the user's in-session model
+    /// launch — so `ckit .` would silently reset the user's in-session model
     /// pick back to `roles.default` each time. Role flags (`--plan/--smol/--slow`)
     /// only steer omp's own routing and are safe to pass.
     pub fn resume_flags(&self) -> Vec<String> {
         let mut out = Vec::new();
         self.push_role_flags(&mut out);
-        // Interactive dev session (`8sync .` / resume): advisor on.
+        // Interactive dev session (`ckit .` / resume): advisor on.
         if self.advisor {
             out.push("--advisor".to_string());
         }

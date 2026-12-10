@@ -1,4 +1,4 @@
-//! `8sync harness audit` — code-backed doc-hygiene. Finds stale file-path
+//! `ckit harness audit` — code-backed doc-hygiene. Finds stale file-path
 //! references, oversized docs, and recent churn hotspots so the agent can
 //! delete junk and update stale docs instead of trusting them. Report-only —
 //! NEVER auto-deletes (heuristic path detection has false positives on
@@ -135,7 +135,7 @@ fn churn_hotspots(root: &Path) -> Vec<(String, usize)> {
 }
 
 /// `(stale_path_refs, oversized_docs)` counts for the current project — the
-/// lightweight summary `8sync doctor` surfaces without the full report.
+/// lightweight summary `ckit doctor` surfaces without the full report.
 pub(crate) fn stale_summary(root: &Path) -> (usize, usize) {
     let docs = scan_docs(root);
     let mut stale = 0usize;
@@ -163,7 +163,7 @@ pub(crate) fn stale_summary(root: &Path) -> (usize, usize) {
 }
 
 pub(crate) fn harness_audit(_env: &env_detect::Env) -> Result<()> {
-    ui::header("8sync harness audit — doc-hygiene");
+    ui::header("ckit harness audit — doc-hygiene");
     let Some(root) = detect_current_project_root() else {
         ui::warn("not inside a project — cd into a repo root and re-run");
         return Ok(());

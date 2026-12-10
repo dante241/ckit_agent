@@ -8,7 +8,7 @@
 //   - verify-with-auto-retry (the tool runs the commands + counts attempts +
 //     blocks a task once max retries is hit - the agent can't skip the gate),
 //   - an independent reviewer (a fresh `omp -p --no-tools` run that never saw the
-//     work) that audits red-first tests for fairness and gates worktree merges,
+//     work) that audits red-first tests for fairness and gates every non-trivial commit,
 //   - acceptance criteria that only close with evidence,
 //   - git worktree open / squash-merge / remove (code, not "please run git").
 // The `/auto` slash command orchestrates these tools into a run-to-done loop.
@@ -600,6 +600,37 @@ export default function (pi: ExtensionAPI) {
     appendFileSync(join(dir, "KNOWLEDGE.md"), `${line}\n`);
   }
 
+  /**
+   * Independent review of a task's diff before it lands. Returns the refusal text, or null on PASS.
+   * A FAIL un-verifies the task and pins the diff's fingerprint: resubmitting the same diff is refused
+   * without a second review, so a "re-roll" never turns a FAIL into a PASS.
+   */
+  async function reviewDiff(target: EngineTask, diff: string, signal?: AbortSignal): Promise<string | null> {
+    const diffHash = fnv1a(diff);
+    if (diffHash === target.failedReviewHash) return `REFUSED ${target.id}: this exact diff already FAILED review — change the code, engine_verify, then engine_advance again.`;
+    const prompt = [
+      "You are a strict code reviewer. Judge this diff against the task. FAIL only for real defects: behaviour wrong or missing versus the task/spec, broken edge cases, tests weakened or deleted, debug leftovers, secrets, changes unrelated to the task. Do not fail on style or naming taste.",
+      `Task: ${target.title}`,
+      `Spec: ${target.spec || "(none — judge against the task title)"}`,
+      `Verify commands (already passing): ${target.verify.join(" && ") || "(none)"}`,
+      "Diff:",
+      cap(diff),
+      'Reply with ONE line of JSON and nothing else: {"verdict":"pass"|"fail","reasons":["<file:line>: <problem>"]}',
+    ].join("\n\n");
+    const r = await askReviewer(prompt, ["pass", "fail"], signal);
+    if ("error" in r) return `REFUSED ${target.id}: the review could not run — ${r.error}\nTask stays in_progress; call engine_advance again.`;
+    if (r.verdict === "pass") return null;
+    const fresh = load();
+    const live = fresh && findTask(fresh, target.id);
+    if (fresh && live) {
+      live.verified = false;
+      live.failedReviewHash = diffHash;
+      save(fresh);
+    }
+    const where = target.worktree ? `in ${taskDir(target)}` : "(nothing was committed)";
+    return `REVIEW FAILED ${target.id} — not landed:\n  - ${r.reasons.join("\n  - ") || "(no reasons given)"}\nFix it ${where}, engine_verify, then engine_advance again.`;
+  }
+
   function removeWorktree(t: EngineTask): void {
     if (!t.worktree) return;
     git(["worktree", "remove", t.worktree, "--force"]);
@@ -983,7 +1014,7 @@ export default function (pi: ExtensionAPI) {
     name: "engine_advance",
     label: "Engine: advance",
     description:
-      "Mark a verified task done and optionally commit the change (a gitleaks gate blocks the commit if a secret is staged, matching the ckit pre-commit hook). REFUSES a task whose verify commands never passed — the agent's own say-so is not a stop signal. With `files`, stages and commits ONLY those paths (required while other tasks are in progress — `git add -A` would sweep their unfinished work). A task with its own worktree is always committed there, then an independent reviewer (fresh omp, no tools) judges the diff against the task: FAIL returns the findings and un-verifies the task; PASS squash-merges the branch into the main checkout and removes the worktree. Advances the plan.",
+      "Mark a verified task done and optionally commit the change (a gitleaks gate blocks the commit if a secret is staged, matching the ckit pre-commit hook). REFUSES a task whose verify commands never passed — the agent's own say-so is not a stop signal. With `files`, stages and commits ONLY those paths (required while other tasks are in progress — `git add -A` would sweep their unfinished work). Every commit of a non-trivial task first goes to an independent reviewer (fresh omp, no tools) that judges the diff against the task/spec: FAIL returns the findings, commits nothing and un-verifies the task; the same diff is never re-reviewed. A task with its own worktree is always committed there and, on PASS, squash-merged into the main checkout and the worktree removed. Advances the plan.",
     parameters: z.object({
       taskId: z.string(),
       commit: z.boolean().default(false),
@@ -1012,27 +1043,8 @@ export default function (pi: ExtensionAPI) {
         if (full.stdout.trim()) {
           // The squash commit takes the whole index and an aborted merge resets it: never touch someone's staged work.
           if (!git(["diff", "--cached", "--quiet"]).ok) return text(`REFUSED ${target.id}: the main checkout has staged changes — commit or unstage them, then call engine_advance again (the squash-merge would sweep them in or reset them).`);
-          const diffHash = fnv1a(full.stdout);
-          if (diffHash === target.failedReviewHash) return text(`REFUSED ${target.id}: this exact diff already FAILED review — change the code in ${taskDir(target)}, engine_verify, then engine_advance again.`);
-          const prompt = [
-            "You are a strict code reviewer. Judge this diff against the task. FAIL only for real defects: behaviour wrong or missing versus the task/spec, broken edge cases, tests weakened or deleted, debug leftovers, secrets, changes unrelated to the task. Do not fail on style or naming taste.",
-            `Task: ${target.title}`,
-            `Spec: ${target.spec || "(none — judge against the task title)"}`,
-            `Verify commands (already passing): ${target.verify.join(" && ") || "(none)"}`,
-            "Diff:",
-            cap(full.stdout),
-            'Reply with ONE line of JSON and nothing else: {"verdict":"pass"|"fail","reasons":["<file:line>: <problem>"]}',
-          ].join("\n\n");
-          const r = await askReviewer(prompt, ["pass", "fail"], signal);
-          if ("error" in r) return text(`REFUSED ${target.id}: the merge review could not run — ${r.error}\nTask stays in_progress; call engine_advance again.`);
-          if (r.verdict === "fail") {
-            const fresh = load() ?? state;
-            const live = findTask(fresh, target.id) ?? target;
-            live.verified = false;
-            live.failedReviewHash = diffHash;
-            save(fresh);
-            return text(`REVIEW FAILED ${target.id} — not merged:\n  - ${r.reasons.join("\n  - ") || "(no reasons given)"}\nFix it in ${taskDir(target)}, engine_verify, then engine_advance again.`);
-          }
+          const failed = await reviewDiff(target, full.stdout, signal);
+          if (failed) return text(failed);
           const m = git(["merge", "--squash", target.branch]);
           if (!m.ok) {
             const undo = git(["reset", "--merge"]);
@@ -1061,7 +1073,7 @@ export default function (pi: ExtensionAPI) {
           if (!c.ok) {
             return text(`FAILED ${target.id}: commit of the squash-merge failed — ${aborted()}, task stays in_progress.\n${c.output}`);
           }
-          merged = `\nReview PASS${r.reasons.length ? ` (notes: ${r.reasons.join("; ")})` : ""}. Squash-merged ${target.branch}: ${msg}`;
+          merged = `\nReview PASS. Squash-merged ${target.branch}: ${msg}`;
         }
         const fresh = load() ?? state;
         const live = findTask(fresh, target.id) ?? target;
@@ -1096,14 +1108,29 @@ export default function (pi: ExtensionAPI) {
             git(files.length ? ["reset", "-q", "--", ...files] : ["reset", "-q"]);
             return text(`ABORTED ${target.id}: gitleaks flagged a secret in the staged diff — task stays in_progress. Remove the secret, then call engine_advance again.\n${scan.output}`);
           }
+          // Main-checkout tasks get the same independent review as worktree merges; only a
+          // declared check-free task (docs/config) skips it.
+          let reviewed = "";
+          if (!target.trivial) {
+            const d = spawnSync("git", ["diff", "--cached", "--", ...files], { cwd: root(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+            const failed = d.status !== 0 ? `FAILED ${target.id}: cannot diff the staged change:\n${(d.stderr ?? "").slice(0, MAX_OUTPUT)}` : await reviewDiff(target, d.stdout, signal);
+            if (failed) {
+              git(files.length ? ["reset", "-q", "--", ...files] : ["reset", "-q"]);
+              return text(failed);
+            }
+            reviewed = "Review PASS. ";
+          }
           const r = git(["commit", "-m", msg, ...(files.length ? ["--", ...files] : [])]);
           if (!r.ok) return text(`FAILED ${target.id}: git commit failed — task stays in_progress.\n${r.output}`);
-          committed = `\nCommitted: ${msg}`;
+          committed = `\n${reviewed}Committed: ${msg}`;
         }
       }
-      target.status = "done";
-      save(state);
-      const c = counts(state);
+      // The review awaits minutes; other engine calls may have saved since — mark done on fresh state.
+      const fresh = load() ?? state;
+      const live = findTask(fresh, target.id) ?? target;
+      live.status = "done";
+      save(fresh);
+      const c = counts(fresh);
       return text(`DONE ${target.id}. Progress ${c.done}/${c.total}.${committed}\nCall engine_ready (parallel) or engine_next for the next task.`);
     },
   });

@@ -1,4 +1,4 @@
-// `8sync clean` — reclaim disk/RAM + report CPU/GPU on CachyOS.
+// `ckit clean` — reclaim disk/RAM + report CPU/GPU on CachyOS.
 //
 // Philosophy (Karpathy: no cargo-cult): only do things that genuinely help and
 // are safe to re-run. We do NOT force the CPU governor (amd-pstate `powersave`
@@ -6,15 +6,15 @@
 // we do NOT kill processes, and "free RAM" is opt-in + honest (the kernel
 // reclaims pagecache on demand; dropping it is mostly cosmetic).
 //
-//   8sync clean              safe reclaim: pacman/AUR cache, journal, tmpfiles,
+//   ckit clean              safe reclaim: pacman/AUR cache, journal, tmpfiles,
 //                            thumbnails  + CPU/GPU/RAM report
-//   8sync clean --deep       + orphan pkgs, regenerable dev caches, tighter journal
-//   8sync clean --ram        + drop pagecache (light, cosmetic) + report
-//   8sync clean --gpu        + NVIDIA persistence mode on + GPU report
-//   8sync clean --dry-run    print the plan, change nothing
-//   8sync clean --watch [S]  run forever, cleaning every S seconds (default 3600)
-//   8sync clean --timer 1h   install a systemd USER timer (1h | 30min | …)
-//   8sync clean --timer off  remove the timer
+//   ckit clean --deep       + orphan pkgs, regenerable dev caches, tighter journal
+//   ckit clean --ram        + drop pagecache (light, cosmetic) + report
+//   ckit clean --gpu        + NVIDIA persistence mode on + GPU report
+//   ckit clean --dry-run    print the plan, change nothing
+//   ckit clean --watch [S]  run forever, cleaning every S seconds (default 3600)
+//   ckit clean --timer 1h   install a systemd USER timer (1h | 30min | …)
+//   ckit clean --timer off  remove the timer
 
 use anyhow::Result;
 use clap::Args as ClapArgs;
@@ -26,15 +26,15 @@ use crate::{platform, ui};
 #[command(
     after_help = indoc::indoc! {"
         EXAMPLES
-          8sync clean                safe reclaim + CPU/GPU/RAM report
-          8sync clean --deep         + orphan pkgs + build caches (go-build/tsc/node-gyp)
-          8sync clean --ram          also drop pagecache (light RAM reclaim)
-          8sync clean --gpu          NVIDIA persistence mode + GPU report
-          8sync clean --dry-run      preview, change nothing
-          8sync clean --watch        loop forever, clean every 1h (Ctrl-C stops)
-          8sync clean --watch 1800   loop, clean every 30 min
-          8sync clean --timer 1h     install systemd user timer (every 1h)
-          8sync clean --timer off    remove the timer
+          ckit clean                safe reclaim + CPU/GPU/RAM report
+          ckit clean --deep         + orphan pkgs + build caches (go-build/tsc/node-gyp)
+          ckit clean --ram          also drop pagecache (light RAM reclaim)
+          ckit clean --gpu          NVIDIA persistence mode + GPU report
+          ckit clean --dry-run      preview, change nothing
+          ckit clean --watch        loop forever, clean every 1h (Ctrl-C stops)
+          ckit clean --watch 1800   loop, clean every 30 min
+          ckit clean --timer 1h     install systemd user timer (every 1h)
+          ckit clean --timer off    remove the timer
 
         NEVER auto-deleted (only reported + manual reclaim hint): AI models
         (huggingface/torch), Playwright/Puppeteer/Cypress/Electron browser binaries,
@@ -85,7 +85,7 @@ pub fn run(a: Args) -> Result<()> {
     }
     if let Some(secs) = a.watch {
         let secs = secs.max(60); // never busy-loop
-        ui::header(&format!("8sync clean --watch ({}s interval)", secs));
+        ui::header(&format!("ckit clean --watch ({}s interval)", secs));
         ui::info("Ctrl-C to stop. Each pass runs a safe clean.");
         loop {
             clean_once(&a);
@@ -99,7 +99,7 @@ pub fn run(a: Args) -> Result<()> {
 
 fn clean_once(a: &Args) {
     let dry = a.dry_run;
-    ui::header(if a.deep { "8sync clean --deep" } else { "8sync clean" });
+    ui::header(if a.deep { "ckit clean --deep" } else { "ckit clean" });
 
     let ram0 = mem_available_mb();
     let disk0 = root_avail_mb();
@@ -420,13 +420,13 @@ fn human_mb_delta(mb: i64) -> String {
 
 fn manage_timer(spec: &str) -> Result<()> {
     if spec.eq_ignore_ascii_case("off") {
-        ui::header("8sync clean --timer off");
+        ui::header("ckit clean --timer off");
         return platform::remove_timer("clean");
     }
-    ui::header(&format!("8sync clean --timer {}", spec));
+    ui::header(&format!("ckit clean --timer {}", spec));
     platform::install_timer(&platform::TimerSpec {
         name: "clean",
-        description: "8sync periodic clean",
+        description: "ckit periodic clean",
         exec_args: &["clean"],
         workdir: None,
         every: spec,

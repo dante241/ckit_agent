@@ -32,4 +32,4 @@ commands = [
   # Encore CLI → ~/.encore/bin/encore (overwrite-safe)
   "curl -fsSL https://encore.dev/install.sh | bash",
 ]
-hint = "Logout/login (hoặc `newgrp docker`) để docker group có hiệu lực. PATH cho ~/.bun/bin + ~/.encore/bin đã được Stage A `8sync setup` patch cho zsh/bash/fish."
+hint = "Logout/login (hoặc `newgrp docker`) để docker group có hiệu lực. PATH cho ~/.bun/bin + ~/.encore/bin đã được Stage A `ckit setup` patch cho zsh/bash/fish."
