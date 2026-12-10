@@ -151,6 +151,23 @@ export default function (pi: ExtensionAPI) {
     return t.worktree ? join(root(), t.worktree) : root();
   }
 
+  /**
+   * Make the worktree parent and, in a Cargo repo, point every worktree under
+   * .cache/ckit/ at the main checkout's target/ as cargo `build-dir`: cargo reads
+   * .cargo/config.toml from each ancestor, so worktrees reuse already-built
+   * dependencies instead of each growing its own multi-GB target/. Final
+   * binaries stay in each worktree's own target/, so worktrees never overwrite
+   * each other's executables; concurrent builds queue on cargo's build lock.
+   */
+  function prepareWorktreeDir(): void {
+    const r = root();
+    mkdirSync(join(r, WT_REL), { recursive: true });
+    const cfg = join(r, ".cache/ckit/.cargo/config.toml");
+    if (!existsSync(join(r, "Cargo.toml")) || existsSync(cfg)) return;
+    mkdirSync(join(r, ".cache/ckit/.cargo"), { recursive: true });
+    writeFileSync(cfg, `[build]\nbuild-dir = ${JSON.stringify(join(r, "target"))}\n`);
+  }
+
   function load(): EngineState | null {
     const p = join(root(), STATE_REL);
     if (!existsSync(p)) return null;
@@ -786,7 +803,7 @@ export default function (pi: ExtensionAPI) {
           const slug = `${t.key.replace(/[^a-zA-Z0-9._-]/g, "-")}-${Date.now().toString(36)}`;
           const rel = join(WT_REL, `task-${slug}`);
           const branch = `ckit/task-${slug}`;
-          mkdirSync(join(root(), WT_REL), { recursive: true });
+          prepareWorktreeDir();
           const r = git(["worktree", "add", rel, "-b", branch]);
           if (!r.ok) {
             errors.push(`${t.key}: worktree add failed — left pending:\n${r.output}`);
@@ -1198,7 +1215,7 @@ export default function (pi: ExtensionAPI) {
       const legacy = `8sync/${slug}`;
       const branch = params.action !== "open" && !hasBranch(`ckit/${slug}`) && hasBranch(legacy) ? legacy : `ckit/${slug}`;
       if (params.action === "open") {
-        mkdirSync(join(root(), WT_REL), { recursive: true });
+        prepareWorktreeDir();
         const r = git(["worktree", "add", wt, "-b", branch]);
         return text(r.ok ? `Worktree ${wt} on ${branch}. cd there to work the slice.` : `worktree add failed:\n${r.output}`);
       }
