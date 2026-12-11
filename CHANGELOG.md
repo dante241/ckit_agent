@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.87] - 2026-12-11
+
+### Fixed
+- **omp 19.5 starts again with the gateway extension installed.** omp 19.5 renamed the prompt-cache pre-warm rule, and every launch stopped with ``unknown directive `prompt-cache-prewarm` ``. The `cloudgo-cc` provider now sends the rule name the running omp expects, so cache warming keeps working on both 19.4 and 19.5. omp 19.5 no longer warms gateway caches unless the provider asks for it.
+
 ## [0.1.86] - 2026-12-10
 
 ### Changed
