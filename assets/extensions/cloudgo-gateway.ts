@@ -13,10 +13,11 @@
 //   the gateway decides which models a key may use and how omp drives them.
 // - Headers: every request states the ckit release and the omp build. The
 //   gateway refuses omp requests from outdated clients.
-// - Prompt cache: the Claude provider gets omp's `prompt-cache-prewarm` rule
-//   with the gateway host as its endpoint, so omp keeps the cache warm with a
+// - Prompt cache: the Claude provider asks omp to refresh the cache with a
 //   `max_tokens: 0` pre-warm (the gateway passes it through) instead of a
-//   replay that bills output.
+//   replay that bills output, with the gateway host as its endpoint. omp 19.5
+//   renamed the rule (`prompt-cache-prewarm: true` → `prompt-cache-refresh:
+//   "prewarm"`) and rejects the other name, so it follows the running build.
 //
 // ckit writes the gateway URL and its own version into this file when it
 // deploys it (`ckit up`, `ckit harness gateway url <URL>`); the URL is not part
@@ -50,6 +51,13 @@ function ompBin(): string {
   return /(^|[\\/])omp(\.exe)?$/.test(process.execPath) ? process.execPath : "omp";
 }
 
+// omp 19.5 renamed the pre-warm rule; each build rejects the other's name.
+function prewarmRule(pi: ExtensionAPI): Record<string, unknown> {
+  const v = String((pi as { pi?: { VERSION?: unknown } }).pi?.VERSION ?? "").split(".").map(Number);
+  const renamed = v[0] > 19 || (v[0] === 19 && v[1] >= 5);
+  return renamed ? { "prompt-cache-refresh": "prewarm" } : { "prompt-cache-prewarm": true };
+}
+
 // Store `key` as the login of `providers` through omp's own credential import.
 function importKey(providers: string[], key: string): Promise<void> {
   const doc = JSON.stringify({
@@ -81,6 +89,7 @@ export default function cloudgoGateway(pi: ExtensionAPI): void {
   if (!/^https?:\/\//.test(GATEWAY)) return;
   const root = GATEWAY.replace(/\/+$/, "");
   const host = new URL(root).hostname;
+  const prewarm = prewarmRule(pi);
 
   for (const leg of LEGS) {
     const baseUrl = root + leg.path;
@@ -91,7 +100,7 @@ export default function cloudgoGateway(pi: ExtensionAPI): void {
       api: leg.api,
       authHeader: claude,
       headers: { "X-Ckit-Version": CKIT_VERSION, "X-Omp-Version": "!omp --version" },
-      ...(claude ? { rules: { "prompt-cache-prewarm": true, "endpoint-hosts": [host] } } : {}),
+      ...(claude ? { rules: { ...prewarm, "endpoint-hosts": [host] } } : {}),
       oauth: {
         name: `CloudGO Gateway (${leg.label})`,
         async login(cb) {
