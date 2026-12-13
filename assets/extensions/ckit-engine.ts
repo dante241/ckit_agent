@@ -449,6 +449,41 @@ export default function (pi: ExtensionAPI) {
     return testPaths(t).some((p) => !t.auditFiles.includes(p) && kinds.has(extname(p)));
   }
 
+  /** The failed check a red-first task gets when its audited tests changed after the red. */
+  function redGuardFailure(t: EngineTask): string {
+    return `$ (red-first guard) the tests in ${t.tests.join(", ")} changed after the fairness audit + red — the red no longer covers them. Revert the test edits (git diff -- ${t.tests.join(" ")}); if the test itself was wrong this task needs engine_unblock once blocked.`;
+  }
+
+  /**
+   * A failed run of a task's gate (engine_verify, or engine_advance for a worktree task): counts
+   * the attempt and BLOCKS the task at maxRetries or on the third identical failure (doom-loop
+   * guard). `again` says how to re-run the gate, `detail` what failed where. Saves `state`.
+   */
+  function gateFailed(state: EngineState, t: EngineTask, failures: string[], again: string, detail = ""): string {
+    const body = failures.join("\n\n");
+    t.verified = false;
+    t.retries += 1;
+    const hash = fnv1a(body);
+    t.failStreak = hash === t.lastFailureHash ? t.failStreak + 1 : 1;
+    t.lastFailureHash = hash;
+    if (t.failStreak >= 3 || t.retries >= state.maxRetries) {
+      t.status = "blocked";
+      const doom = t.failStreak >= 3;
+      t.note = doom ? `no progress — ${t.failStreak} identical failures` : `blocked after ${t.retries} failed verifies`;
+      const dependents = propagateBlocked(state);
+      save(state);
+      const also = dependents.length ? `\nAlso blocked (depend on it): ${dependents.join(", ")}.` : "";
+      const head = doom
+        ? `BLOCKED ${t.id}: NO PROGRESS — ${t.failStreak} consecutive identical failures (doom-loop guard). Repeating the same attempt cannot pass.`
+        : `BLOCKED ${t.id} after ${t.retries} attempts (maxRetries=${state.maxRetries}).`;
+      const last = detail ? ` Last failure${detail}.` : "";
+      return `${head}${last} Diagnose the failure below, then engine_unblock {taskId:"${t.id}", diagnosis, action: retry|split|drop} — it logs the failure to agents/KNOWLEDGE.md.${also}\n\n${body}`;
+    }
+    save(state);
+    const loop = t.failStreak === 2 ? " WARNING: same failure twice in a row — a third identical failure BLOCKS the task (no-progress guard). Change the approach, don't retry the same fix." : "";
+    return `FAILED ${t.id} (attempt ${t.retries}/${state.maxRetries})${detail}.${loop} ${again}:\n\n${body}`;
+  }
+
   /** Paths staged in the main checkout, uncapped and unquoted (NUL-separated). */
   function stagedPaths(filter?: string): string[] {
     const args = ["diff", "--cached", "--no-renames", "--name-only", "-z", ...(filter ? [`--diff-filter=${filter}`] : [])];
@@ -624,12 +659,14 @@ export default function (pi: ExtensionAPI) {
    */
   async function reviewDiff(target: EngineTask, diff: string, signal?: AbortSignal): Promise<string | null> {
     const diffHash = fnv1a(diff);
-    if (diffHash === target.failedReviewHash) return `REFUSED ${target.id}: this exact diff already FAILED review — change the code, engine_verify, then engine_advance again.`;
+    // A worktree task has one gate call: engine_advance runs its verify commands itself, after the review.
+    const regate = target.worktree ? "then engine_advance again" : "engine_verify, then engine_advance again";
+    if (diffHash === target.failedReviewHash) return `REFUSED ${target.id}: this exact diff already FAILED review — change the code, ${regate}.`;
     const prompt = [
       "You are a strict code reviewer. Judge this diff against the task. FAIL only for real defects: behaviour wrong or missing versus the task/spec, broken edge cases, tests weakened or deleted, debug leftovers, secrets, changes unrelated to the task. Do not fail on style or naming taste.",
       `Task: ${target.title}`,
       `Spec: ${target.spec || "(none — judge against the task title)"}`,
-      `Verify commands (already passing): ${target.verify.join(" && ") || "(none)"}`,
+      `Verify commands (${target.worktree ? "run after this review, on the merged tree" : "already passing"}): ${target.verify.join(" && ") || "(none)"}`,
       "Diff:",
       cap(diff),
       'Reply with ONE line of JSON and nothing else: {"verdict":"pass"|"fail","reasons":["<file:line>: <problem>"]}',
@@ -645,7 +682,7 @@ export default function (pi: ExtensionAPI) {
       save(fresh);
     }
     const where = target.worktree ? `in ${taskDir(target)}` : "(nothing was committed)";
-    return `REVIEW FAILED ${target.id} — not landed:\n  - ${r.reasons.join("\n  - ") || "(no reasons given)"}\nFix it ${where}, engine_verify, then engine_advance again.`;
+    return `REVIEW FAILED ${target.id} — not landed:\n  - ${r.reasons.join("\n  - ") || "(no reasons given)"}\nFix it ${where}, ${regate}.`;
   }
 
   function removeWorktree(t: EngineTask): void {
@@ -783,7 +820,7 @@ export default function (pi: ExtensionAPI) {
     name: "engine_ready",
     label: "Engine: ready tasks (parallel)",
     description:
-      "Return EVERY pending task whose dependencies are done and whose files do not overlap (path prefix) with an in-progress task or with each other, up to `limit`, and mark them in_progress — dispatch them in parallel. `worktree: true` gives each task its own git worktree + branch off HEAD: the worker edits only there, engine_verify runs there, and engine_advance commits it, has an independent reviewer judge the diff, and squash-merges only on PASS. Also lists tasks still in progress. When no task is left it reports DONE only if every acceptance criterion has evidence.",
+      "Return EVERY pending task whose dependencies are done and whose files do not overlap (path prefix) with an in-progress task or with each other, up to `limit`, and mark them in_progress — dispatch them in parallel. `worktree: true` gives each task its own git worktree + branch off HEAD: the worker edits only there and no engine_verify is needed — engine_advance commits it, has an independent reviewer judge the diff, squash-merges only on PASS and runs the verify commands once, on the merged tree. Also lists tasks still in progress. When no task is left it reports DONE only if every acceptance criterion has evidence.",
     parameters: z.object({ limit: z.number().int().min(1).max(32).optional(), worktree: z.boolean().default(false) }),
     async execute(_id, params) {
       const state = load();
@@ -833,7 +870,7 @@ export default function (pi: ExtensionAPI) {
       };
       const lines = [`READY ${ready.length} (now in_progress — dispatch in parallel):`, ...ready.map(fmt)];
       if (running.length) lines.push(`STILL IN PROGRESS ${running.length}:`, ...running.map((t) => `  ${t.id} ${t.key} ${brief(t.title, 80)}${t.files.length ? ` [files: ${t.files.join(", ")}]` : ""}${t.worktree ? ` [worktree: ${t.worktree}]` : ""}`));
-      lines.push("Per task: (red-first: engine_red before touching non-test files) → engine_verify → engine_advance {files:[changed files]} (worktree tasks: engine_advance reviews + merges, no files needed); call engine_ready again after each advance. Titles are cut to one line — the full task text is in the plan (engine_status).");
+      lines.push("Per task: (red-first: engine_red before touching non-test files) → engine_verify → engine_advance {files:[changed files]} (worktree tasks: skip engine_verify — engine_advance reviews, merges and runs verify on the merged tree, no files needed); call engine_ready again after each advance. Titles are cut to one line — the full task text is in the plan (engine_status).");
       return text(lines.join("\n") + blockedNote);
     },
   });
@@ -892,7 +929,7 @@ export default function (pi: ExtensionAPI) {
       live.redProof = `${new Date().toISOString()}\n${excerpt}`;
       save(fresh);
       const audited = target.spec ? "Tests audited FAIR. " : "";
-      return text(`${audited}RED recorded for ${target.id} — check the failure is the expected assertion, not a syntax/setup error:\n\n${excerpt}\n\nNow implement, then engine_verify.`);
+      return text(`${audited}RED recorded for ${target.id} — check the failure is the expected assertion, not a syntax/setup error:\n\n${excerpt}\n\nNow implement, then ${live.worktree ? "engine_advance" : "engine_verify"}.`);
     },
   });
 
@@ -900,7 +937,7 @@ export default function (pi: ExtensionAPI) {
     name: "engine_verify",
     label: "Engine: verify (auto-retry gate)",
     description:
-      "Run the task's planned verify commands (in its worktree, if it has one) plus any extra `commands` (extras ADD to the plan's commands, never replace them). All must pass to advance. A red-first task is refused until engine_red recorded its red; editing its audited tests after the red counts as a failed attempt. On failure the retry counter increments; once it reaches maxRetries the task is BLOCKED. Identical consecutive failures trip the no-progress guard: 2x warns, 3x BLOCKS early (doom-loop). The gate is code-enforced — engine_advance refuses an unverified task.",
+      "Run a main-checkout task's planned verify commands plus any extra `commands` (extras ADD to the plan's commands, never replace them). All must pass to advance. A task with its own worktree is SKIPPED: engine_advance runs its verify commands once, on the merged tree. A red-first task is refused until engine_red recorded its red; editing its audited tests after the red counts as a failed attempt. On failure the retry counter increments; once it reaches maxRetries the task is BLOCKED. Identical consecutive failures trip the no-progress guard: 2x warns, 3x BLOCKS early (doom-loop). The gate is code-enforced — engine_advance refuses an unverified main-checkout task.",
     parameters: z.object({ taskId: z.string(), commands: z.array(z.string()).optional() }),
     async execute(_id, params) {
       const state = load();
@@ -908,19 +945,22 @@ export default function (pi: ExtensionAPI) {
       const target = findTask(state, params.taskId);
       if (!target) return text(`No task ${params.taskId}.`);
       if (target.status !== "pending" && target.status !== "in_progress") return text(`Task ${target.id} is ${target.status}.`);
+      if (target.worktree) {
+        const extras = params.commands?.length ? " Extra `commands` are not run for a worktree task: add them to the plan's verify, or run them in the worktree yourself." : "";
+        return text(`SKIPPED ${target.id}: worktree task — call engine_advance: it reviews the diff, squash-merges it and runs the verify commands once, on the merged tree.${extras}`);
+      }
       if (target.red && !target.redProof) {
         return text(`REFUSED ${target.id}: red-first task with no recorded red — call engine_red (before changing its non-test files) first.`);
       }
       const cmds = [...target.verify, ...(params.commands ?? []).filter((c) => !target.verify.includes(c))];
       if (!cmds.length) return text(`Task ${target.id} is trivial (no verify commands) — call engine_advance directly.`);
-      const dir = taskDir(target);
 
       const failures: string[] = [];
       if (testsChangedSinceAudit(target)) {
-        failures.push(`$ (red-first guard) the tests in ${target.tests.join(", ")} changed after the fairness audit + red — the red no longer covers them. Revert the test edits (git diff -- ${target.tests.join(" ")}); if the test itself was wrong this task needs engine_unblock once blocked.`);
+        failures.push(redGuardFailure(target));
       } else {
         for (const cmd of cmds) {
-          const r = run(cmd, dir);
+          const r = run(cmd);
           if (!r.ok) failures.push(`$ ${cmd}\n${r.output}`);
         }
       }
@@ -931,27 +971,7 @@ export default function (pi: ExtensionAPI) {
         save(state);
         return text(`VERIFIED ${target.id}: all ${cmds.length} checks passed. Call engine_advance.`);
       }
-
-      target.verified = false;
-      target.retries += 1;
-      const hash = fnv1a(failures.join("\n\n"));
-      target.failStreak = hash === target.lastFailureHash ? target.failStreak + 1 : 1;
-      target.lastFailureHash = hash;
-      if (target.failStreak >= 3 || target.retries >= state.maxRetries) {
-        target.status = "blocked";
-        const doom = target.failStreak >= 3;
-        target.note = doom ? `no progress — ${target.failStreak} identical failures` : `blocked after ${target.retries} failed verifies`;
-        const dependents = propagateBlocked(state);
-        save(state);
-        const also = dependents.length ? `\nAlso blocked (depend on it): ${dependents.join(", ")}.` : "";
-        const head = doom
-          ? `BLOCKED ${target.id}: NO PROGRESS — ${target.failStreak} consecutive identical failures (doom-loop guard). Repeating the same attempt cannot pass.`
-          : `BLOCKED ${target.id} after ${target.retries} attempts (maxRetries=${state.maxRetries}).`;
-        return text(`${head} Diagnose the failure below, then engine_unblock {taskId:"${target.id}", diagnosis, action: retry|split|drop} — it logs the failure to agents/KNOWLEDGE.md.${also}\n\n${failures.join("\n\n")}`);
-      }
-      save(state);
-      const loop = target.failStreak === 2 ? " WARNING: same failure twice in a row — a third identical failure BLOCKS the task (no-progress guard). Change the approach, don't retry the same fix." : "";
-      return text(`FAILED ${target.id} (attempt ${target.retries}/${state.maxRetries}).${loop} Fix the cause, then call engine_verify again:\n\n${failures.join("\n\n")}`);
+      return text(gateFailed(state, target, failures, "Fix the cause, then call engine_verify again"));
     },
   });
 
@@ -1031,7 +1051,7 @@ export default function (pi: ExtensionAPI) {
     name: "engine_advance",
     label: "Engine: advance",
     description:
-      "Mark a verified task done and optionally commit the change (a gitleaks gate blocks the commit if a secret is staged, matching the ckit pre-commit hook). REFUSES a task whose verify commands never passed — the agent's own say-so is not a stop signal. With `files`, stages and commits ONLY those paths (required while other tasks are in progress — `git add -A` would sweep their unfinished work). Every commit of a non-trivial task first goes to an independent reviewer (fresh omp, no tools) that judges the diff against the task/spec: FAIL returns the findings, commits nothing and un-verifies the task; the same diff is never re-reviewed. A task with its own worktree is always committed there and, on PASS, squash-merged into the main checkout and the worktree removed. Advances the plan.",
+      "Mark a verified task done and optionally commit the change (a gitleaks gate blocks the commit if a secret is staged, matching the ckit pre-commit hook). REFUSES a main-checkout task whose verify commands never passed — the agent's own say-so is not a stop signal. With `files`, stages and commits ONLY those paths (required while other tasks are in progress — `git add -A` would sweep their unfinished work). Every commit of a non-trivial task first goes to an independent reviewer (fresh omp, no tools) that judges the diff against the task/spec: FAIL returns the findings, commits nothing and un-verifies the task; the same diff is never re-reviewed. A task with its own worktree needs no engine_verify: it is committed there and, on review PASS, squash-merged into the main checkout, where its verify commands run once on the merged tree — a failure aborts the merge and counts as a failed attempt (retry limit, doom-loop guard); a pass commits the merge and removes the worktree. Advances the plan.",
     parameters: z.object({
       taskId: z.string(),
       commit: z.boolean().default(false),
@@ -1044,7 +1064,8 @@ export default function (pi: ExtensionAPI) {
       const target = findTask(state, params.taskId);
       if (!target) return text(`No task ${params.taskId}.`);
       if (target.status !== "pending" && target.status !== "in_progress") return text(`Task ${target.id} is ${target.status}.`);
-      if (target.verify.length && !target.verified) {
+      // A worktree task is gated below, on the merged tree; a main-checkout task by engine_verify.
+      if (target.verify.length && !target.verified && !target.worktree) {
         return text(
           `REFUSED ${target.id}: it has ${target.verify.length} verify command(s) but no passing engine_verify run. The gate is code-enforced — call engine_verify {taskId:"${target.id}"} first.`,
         );
@@ -1052,12 +1073,26 @@ export default function (pi: ExtensionAPI) {
       const msg = params.message ?? `feat: ${target.title}`;
 
       if (target.worktree) {
+        if (target.red && !target.redProof) {
+          return text(`REFUSED ${target.id}: red-first task with no recorded red — call engine_red (before changing its non-test files) first.`);
+        }
+        if (testsChangedSinceAudit(target)) return text(gateFailed(state, target, [redGuardFailure(target)], "Fix the cause, then call engine_advance again"));
         const err = commitWorktree(target, msg);
         if (err) return text(`FAILED ${target.id}: ${err}\nTask stays in_progress.`);
         const full = spawnSync("git", ["diff", `HEAD...${target.branch}`], { cwd: root(), encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
         if (full.status !== 0) return text(`FAILED ${target.id}: cannot diff ${target.branch}:\n${(full.stderr ?? "").slice(0, MAX_OUTPUT)}`);
+        // The engine's only run of a worktree task's verify commands, in the main checkout.
+        const brokenChecks = () => target.verify.map((cmd) => ({ cmd, ...run(cmd) })).filter((v) => !v.ok).map((v) => `$ ${v.cmd}\n${v.output}`);
+        // The review awaits minutes; other engine calls may have saved since — count the failure on fresh state.
+        const gateFail = (failures: string[], detail: string) => {
+          const fresh = load() ?? state;
+          return text(gateFailed(fresh, findTask(fresh, target.id) ?? target, failures, "Rebase the worktree onto HEAD, fix, then call engine_advance again", detail));
+        };
         let merged = "\nNothing to merge (the branch has no changes).";
-        if (full.stdout.trim()) {
+        if (!full.stdout.trim()) {
+          const broken = brokenChecks();
+          if (broken.length) return gateFail(broken, ` — verify fails in the main checkout and ${target.branch} has no changes to merge`);
+        } else {
           // The squash commit takes the whole index and an aborted merge resets it: never touch someone's staged work.
           if (!git(["diff", "--cached", "--quiet"]).ok) return text(`REFUSED ${target.id}: the main checkout has staged changes — commit or unstage them, then call engine_advance again (the squash-merge would sweep them in or reset them).`);
           const failed = await reviewDiff(target, full.stdout, signal);
@@ -1066,25 +1101,19 @@ export default function (pi: ExtensionAPI) {
           if (!m.ok) {
             const undo = git(["reset", "--merge"]);
             const undone = undo.ok ? "merge aborted" : `MAIN CHECKOUT LEFT DIRTY (reset --merge failed: ${undo.output}) — clean it before any other advance`;
-            return text(`FAILED ${target.id}: squash-merge of ${target.branch} conflicts with the main checkout — ${undone}, task stays in_progress. Rebase the worktree onto HEAD (cd ${taskDir(target)} && git rebase <main branch>), engine_verify, engine_advance again.\n${m.output}`);
+            return text(`FAILED ${target.id}: squash-merge of ${target.branch} conflicts with the main checkout — ${undone}, task stays in_progress. Rebase the worktree onto HEAD (cd ${taskDir(target)} && git rebase <main branch>), then engine_advance again.\n${m.output}`);
           }
           // The index was clean before the merge, so everything staged now is the merge.
           const touched = stagedPaths();
           const added = stagedPaths("A");
           const aborted = () => undoSquash(touched, added) || "merge aborted";
-          // The worktree verified against an older HEAD: tasks merged since may break it. Re-check on the merged tree.
-          const broken = target.verify.map((cmd) => ({ cmd, ...run(cmd) })).filter((v) => !v.ok);
+          // On the merged tree, so work merged since the worktree branched is covered as well.
+          const broken = brokenChecks();
           if (broken.length) {
             const undone = aborted();
-            const fresh = load() ?? state;
-            const live = findTask(fresh, target.id) ?? target;
-            live.verified = false;
-            save(fresh);
-            const inMain = allTasks(fresh).filter((t) => t.status === "in_progress" && !t.worktree && t.id !== target.id);
-            const cause = inMain.length
-              ? `work merged since the worktree branched, or the unfinished edits of ${inMain.map((t) => t.key || t.id).join(", ")} in the main checkout, conflict with it`
-              : "work merged since the worktree branched conflicts with it";
-            return text(`FAILED ${target.id}: verify fails on the merged tree (${cause}) — ${undone}, task un-verified. Rebase the worktree onto HEAD, fix, engine_verify, engine_advance again.\n\n${broken.map((v) => `$ ${v.cmd}\n${v.output}`).join("\n\n")}`);
+            const inMain = allTasks(load() ?? state).filter((t) => t.status === "in_progress" && !t.worktree && t.id !== target.id);
+            const others = inMain.length ? `, or the unfinished edits of ${inMain.map((t) => t.key || t.id).join(", ")} in the main checkout` : "";
+            return gateFail(broken, ` — verify fails on the merged tree, ${undone}; the cause is this task's change, work merged since its worktree branched${others}`);
           }
           const c = git(["commit", "-m", msg]);
           if (!c.ok) {
@@ -1095,6 +1124,9 @@ export default function (pi: ExtensionAPI) {
         const fresh = load() ?? state;
         const live = findTask(fresh, target.id) ?? target;
         removeWorktree(live);
+        live.verified = true;
+        live.failStreak = 0;
+        live.lastFailureHash = "";
         live.status = "done";
         save(fresh);
         const c = counts(fresh);

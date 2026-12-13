@@ -52,7 +52,7 @@ Mỗi phase có 🎯 Goal + ✅ Acceptance Criteria (AC-NN, đo được) trong 
 
 ## R8 — Commit model riêng của feature
 
-Commit **atomic mỗi task xong** trong `go`: sau `engine_verify` PASS → `engine_advance {taskId, commit:true, files:[đúng các file task đã sửa/tạo], message}` — engine chỉ stage + commit các file đó (KHÔNG `git add -A`, vì task khác đang dev song song; engine từ chối commit cả tree khi còn task khác đang chạy). Self-report "xong" KHÔNG phải tín hiệu dừng. Message theo Conventional Commits, **tiếng Anh**, milestone/task ở ĐẦU: `<type>: M<x> - T<n> <English description>` (`type` ∈ feat/fix/docs/refactor; KHÔNG `[<Category>]` prefix), no AI ref.
+Commit **atomic mỗi task xong** trong `go`: sau `engine_verify` PASS → `engine_advance {taskId, commit:true, files:[đúng các file task đã sửa/tạo], message}` — engine chỉ stage + commit các file đó (KHÔNG `git add -A`, vì task khác đang dev song song; engine từ chối commit cả tree khi còn task khác đang chạy). Task có worktree: không `engine_verify`, gọi thẳng `engine_advance` (engine chạy `[verify:]` trên cây đã merge rồi mới commit). Self-report "xong" KHÔNG phải tín hiệu dừng. Message theo Conventional Commits, **tiếng Anh**, milestone/task ở ĐẦU: `<type>: M<x> - T<n> <English description>` (`type` ∈ feat/fix/docs/refactor; KHÔNG `[<Category>]` prefix), no AI ref.
 - **Feature branch + ticket là TUỲ CHỌN** (`STATE.branch`/`STATE.ticket` có thể trống — KHÔNG ép tạo nhánh/ticket ở `new`). Nếu user muốn 1 feature branch lớn → verify `git branch --show-current` khớp `STATE.branch` trước khi commit.
 - **KHÔNG `git push` / mở PR** trừ khi user yêu cầu rõ (convention ckit). Commit local làm checkpoint.
 - Ghi commit hash vào STATE.Log dòng task để `ship`/revert truy ngược.
