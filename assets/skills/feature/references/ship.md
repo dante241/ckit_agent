@@ -102,7 +102,7 @@ NEEDS-CONFIRM chỉ dành cho AC **bị chặn ngoài tầm** (môi trường pr
    - Commit nốt phần phụ của phase chưa thuộc task nào (`M<x>-VERIFICATION.md`/STATE/ROADMAP đổi + file bản đồ của mục 1): `docs: M<x> close phase <tên>` (Conventional Commits, tiếng Anh, milestone ở đầu — xem `execute.md` §Commit).
    - Verify **AC matrix trong M<x>-VERIFICATION.md MỌI AC = PASS** (Step 0+1+2) TRƯỚC khi tính phase done, bằng `python3 ~/.omp/skills/feature/scripts/phase_gate.py agents/planning/<slug> --phase M<x> --check verification`: exit 1 → KHÔNG đóng phase (sửa verdict/NEEDS-CONFIRM/Blockers theo từng dòng ERROR, không sửa script). Dòng tổng `DONE` → đóng; `CONDITIONAL` → chỉ đóng có điều kiện theo Step 2.6; `NOT DONE` → còn FAIL, quay lại Step 2.5. Dán dòng tổng vào phần Kết luận của VERIFICATION.
    - **KHÔNG `git push` / mở PR** — chỉ push khi user yêu cầu rõ.
-3. **ROADMAP**: phase `[~]` → `[x]` + ghi Phase log (range commit `<first>..<last>` của phase, contract đã export).
+3. **ROADMAP**: phase `[~]` → `[x]` + ghi Phase log (range commit `<first>..<last>` của phase, contract đã export). Xoá file tạm của phase: `rm -rf .cache/ckit/briefs/M<x> .cache/ckit/gate/M<x>-GATE` (brief của dev và log cổng — sinh lại được, không ai đọc sau khi phase đóng).
 4. **STATE cập nhật**:
    - `progress.completed_phases` +1, `percent` lại.
    - `active_phase` → phase tiếp (unblocked theo dependency) hoặc `null` nếu hết.

@@ -149,6 +149,8 @@ def check_plan(pdir: Path, errors: list[str], warnings: list[str]) -> None:
             if not acs or trivial:
                 continue
             verify = tags.get('verify', '')
+            if key == 'TZ' and '&&' in verify and 'gate_run.py' not in verify:
+                warnings.append(f'{where}: [verify:] chains its checks with && — the first failure hides the rest; list them in a steps file and run it with gate_run.py')
             if not verify or verify in {'—', '-'}:
                 errors.append(f'{where}: carries {",".join(acs)} but has no [verify:]')
                 continue

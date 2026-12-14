@@ -14,8 +14,18 @@ far more than its task and carries it in every later turn. This cuts, verbatim:
 
 Each block carries its source file:line so the dev can `read path:a-b` around it.
 Exit 1 when the task is not in any PLAN of the phase.
+
+  python3 task_brief.py agents/planning/<slug> --phase M<x> --task T<n> --bundle [--with FILE ...]
+
+--bundle writes the brief to .cache/ckit/briefs/<phase>/<task>.md instead of printing it and
+prints only that path: the dev gets its whole fixed reading with one `read`, and none of it
+passes through the orchestrator's context. Appended verbatim after the brief:
+.cache/ckit/briefs/<phase>/_common.md when it exists (the instructions every dev of the phase
+gets, written once by the orchestrator) and each --with FILE (repo rule files the task must follow).
 """
 import argparse
+import contextlib
+import io
 import re
 import sys
 from pathlib import Path
@@ -89,8 +99,30 @@ def main() -> None:
     ap.add_argument('feature', type=Path)
     ap.add_argument('--phase', required=True)
     ap.add_argument('--task', required=True)
+    ap.add_argument('--bundle', action='store_true')
+    ap.add_argument('--with', dest='extra', type=Path, action='append', default=[])
     a = ap.parse_args()
 
+    if not a.bundle:
+        brief(a)
+        return
+    absent = [str(p) for p in a.extra if not p.is_file()]
+    if absent:
+        sys.exit(f'--with: no such file: {", ".join(absent)}')
+    out_dir = Path('.cache/ckit/briefs') / a.phase
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        brief(a)
+    common = out_dir / '_common.md'
+    for extra in ([common] if common.exists() else []) + a.extra:
+        buf.write(f'\n## {extra}\n{extra.read_text(encoding="utf-8").rstrip()}\n')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / f'{a.task}.md'
+    out.write_text(buf.getvalue(), encoding='utf-8')
+    print(f'{out.resolve()} ({len(buf.getvalue().encode())} bytes)')
+
+
+def brief(a: argparse.Namespace) -> None:
     pdir = phase_dir(a.feature, a.phase)
     found = task_block(sorted(pdir.glob(f'{a.phase}-*-PLAN.md')), a.task)
     if not found:
