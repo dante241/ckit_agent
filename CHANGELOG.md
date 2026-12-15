@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.90] - 2026-12-15
+
+### Changed
+- **`/feature go`: `engine_ready` now writes each task's brief file itself.** `engine_plan` takes a `brief` field (`feature`, `phase`, the repo rule files); every task `engine_ready` hands out then comes with a `brief:` line holding the file's path, ready to paste into the dev's prompt. Tasks that are not in the phase's PLAN (converge, rescue) get `brief: none`. In the first night run with 0.1.89 the main agent never wrote these files by hand, so dev agents still fetched their task text step by step.
+
 ## [0.1.89] - 2026-12-14
 
 ### Changed

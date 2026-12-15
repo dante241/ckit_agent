@@ -68,6 +68,12 @@ interface Criterion {
   evidence: string;
   at: string;
 }
+/** /feature phase whose PLAN the task keys come from: engine_ready writes each dispatched task's brief file. */
+interface BriefSource {
+  feature: string;
+  phase: string;
+  with: string[];
+}
 interface EngineState {
   goal: string;
   createdAt: string;
@@ -75,6 +81,7 @@ interface EngineState {
   maxRetries: number;
   slices: EngineSlice[];
   criteria: Criterion[];
+  brief: BriefSource | null;
 }
 
 const STATE_REL = ".cache/ckit/engine/state.json";
@@ -84,6 +91,7 @@ const MAX_OUTPUT = 2000;
 const MAX_REVIEW_INPUT = 60_000;
 const REVIEW_TIMEOUT_MS = 240_000;
 const SHOT_EXT = /\.(png|jpe?g|webp|gif)$/i;
+const TASK_BRIEF = join(process.env.HOME ?? "", ".omp/skills/feature/scripts/task_brief.py");
 
 export default function (pi: ExtensionAPI) {
   const { z } = pi.zod;
@@ -117,6 +125,7 @@ export default function (pi: ExtensionAPI) {
     branch: z.string().default(""),
     failedReviewHash: z.string().default(""),
   });
+  const briefSchema = z.object({ feature: z.string().min(1), phase: z.string().min(1), with: z.array(z.string()).default(() => []) });
   const stateSchema = z.object({
     goal: z.string(),
     createdAt: z.string(),
@@ -124,6 +133,7 @@ export default function (pi: ExtensionAPI) {
     maxRetries: z.number(),
     slices: z.array(z.object({ id: z.string(), title: z.string(), tasks: z.array(taskSchema) })),
     criteria: z.array(z.object({ text: z.string(), evidence: z.string(), at: z.string() })).default(() => []),
+    brief: briefSchema.nullable().default(null),
   });
   /** One task as engine_plan / engine_unblock split accept it. */
   const planTaskSchema = z.object({
@@ -183,6 +193,20 @@ export default function (pi: ExtensionAPI) {
     state.updatedAt = new Date().toISOString();
     mkdirSync(join(root(), ".cache/ckit/engine"), { recursive: true });
     writeFileSync(join(root(), STATE_REL), JSON.stringify(state, null, 2));
+  }
+
+  /**
+   * Write the task's brief file (`task_brief.py --bundle`) and return the line engine_ready
+   * prints for it. The orchestrator only passes the path on: the brief never enters its context.
+   */
+  function briefLine(src: BriefSource, t: EngineTask): string {
+    if (!existsSync(TASK_BRIEF)) return `\n    brief: none — ${TASK_BRIEF} is missing (run \`ckit up\`)`;
+    const args = [TASK_BRIEF, src.feature, "--phase", src.phase, "--task", t.key, "--bundle", ...src.with.flatMap((f) => ["--with", f])];
+    const r = spawnSync("python3", args, { cwd: root(), env: process.env, encoding: "utf8" });
+    const out = `${r.stdout ?? ""}${r.stderr ?? ""}`.trim();
+    const path = /^(.+) \(\d+ bytes\)$/m.exec(out)?.[1];
+    if (r.status === 0 && path) return `\n    brief: ${path} (the dev reads it with one \`read\` before anything else)`;
+    return `\n    brief: none — ${out.split("\n").pop() || `task_brief.py exited ${r.status}`}`;
   }
 
   /** `total` leaves dropped tasks out: they are closed without being done. */
@@ -718,6 +742,9 @@ export default function (pi: ExtensionAPI) {
       maxRetries: z.number().int().min(0).max(10).default(3),
       append: z.boolean().default(false),
       criteria: z.array(z.string().min(1)).default(() => []),
+      brief: briefSchema
+        .optional()
+        .describe("/feature only: {feature: 'agents/planning/<slug>', phase: 'M<x>', with: [repo rule files]}. engine_ready then writes each dispatched task's brief (task_brief.py --bundle) and prints its path; kept on append unless given again."),
       slices: z
         .array(
           z.object({
@@ -745,8 +772,8 @@ export default function (pi: ExtensionAPI) {
       });
       const criteria = params.criteria.map((text) => ({ text, evidence: "", at: "" }));
       const state: EngineState = base
-        ? { ...base, updatedAt: now, slices: [...base.slices, ...added], criteria: [...base.criteria, ...criteria] }
-        : { goal: params.goal, createdAt: now, updatedAt: now, maxRetries: params.maxRetries, slices: added, criteria };
+        ? { ...base, updatedAt: now, slices: [...base.slices, ...added], criteria: [...base.criteria, ...criteria], brief: params.brief ?? base.brief }
+        : { goal: params.goal, createdAt: now, updatedAt: now, maxRetries: params.maxRetries, slices: added, criteria, brief: params.brief ?? null };
       const invalid = validateGraph(allTasks(state)) ?? validateTasks(added.flatMap((s) => s.tasks));
       if (invalid) return text(`Plan REJECTED: ${invalid}. Nothing saved.`);
       save(state);
@@ -821,6 +848,7 @@ export default function (pi: ExtensionAPI) {
     label: "Engine: ready tasks (parallel)",
     description:
       "Return EVERY pending task whose dependencies are done and whose files do not overlap (path prefix) with an in-progress task or with each other, up to `limit`, and mark them in_progress — dispatch them in parallel. `worktree: true` gives each task its own git worktree + branch off HEAD: the worker edits only there and no engine_verify is needed — engine_advance commits it, has an independent reviewer judge the diff, squash-merges only on PASS and runs the verify commands once, on the merged tree. Also lists tasks still in progress. When no task is left it reports DONE only if every acceptance criterion has evidence.",
+    // The brief line: with engine_plan `brief`, each dispatched task's file comes from task_brief.py --bundle.
     parameters: z.object({ limit: z.number().int().min(1).max(32).optional(), worktree: z.boolean().default(false) }),
     async execute(_id, params) {
       const state = load();
@@ -866,7 +894,8 @@ export default function (pi: ExtensionAPI) {
         const verify = t.verify.length ? `\n    verify: ${t.verify.join(" && ")}` : "";
         const red = t.red ? `\n    RED-FIRST: tests ${t.tests.join(", ") || "—"} first → engine_red (fairness audit + red) → then the other files${t.spec ? ` (spec: ${t.spec.length} chars, audited by engine_red)` : ""}` : "";
         const wt = t.worktree ? `\n    worktree: ${taskDir(t)} (edit ONLY there; based on HEAD, uncommitted main-tree changes are not in it)` : "";
-        return `  ${t.id} ${t.key} ${brief(t.title)}${files}${verify}${red}${wt}`;
+        const taskBrief = state.brief ? briefLine(state.brief, t) : "";
+        return `  ${t.id} ${t.key} ${brief(t.title)}${files}${verify}${red}${wt}${taskBrief}`;
       };
       const lines = [`READY ${ready.length} (now in_progress — dispatch in parallel):`, ...ready.map(fmt)];
       if (running.length) lines.push(`STILL IN PROGRESS ${running.length}:`, ...running.map((t) => `  ${t.id} ${t.key} ${brief(t.title, 80)}${t.files.length ? ` [files: ${t.files.join(", ")}]` : ""}${t.worktree ? ` [worktree: ${t.worktree}]` : ""}`));
