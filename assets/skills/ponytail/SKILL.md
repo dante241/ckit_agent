@@ -34,7 +34,8 @@ Stop at the first rung that holds:
 3. **Native platform feature covers it?** `<input type="date">` over a picker lib, CSS over JS, DB constraint over app code.
 4. **Already-installed dependency solves it?** Use it. Never add a new one for what a few lines can do.
 5. **Can it be one line?** One line.
-6. **Only then:** the minimum code that works.
+6. **Known-hard problem?** Auth, crypto, sync/CRDT, rate limiting, parsing, date/money math, retry/backoff, concurrency: never invent it. Take a maintained library, or a well-known reference implementation and port the idea. Copy code only from MIT/BSD/Apache sources, with attribution; never GPL/AGPL into proprietary code.
+7. **Only then:** the minimum code that works.
 
 The ladder is a reflex, not a research project. Two rungs work → take the
 higher one and move on. The first lazy solution that works is the right one.
