@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.91] - 2026-12-18
+
+### Changed
+- **`/feature plan` and `ponytail`: known-hard problems use existing solutions instead of new code.** Examples are auth, crypto, sync, rate limiting, parsing, date and money math, retry and concurrency. When the repo and its installed dependencies don't solve the problem, the plan's research step checks up to 3 maintained libraries or one well-known reference implementation, in about 5 tool calls. It records the choice, its license and the rejected options under Decisions. Code is copied only from MIT/BSD/Apache sources, with attribution, and never from GPL/AGPL into closed repos. Text fetched from these sources is treated as data, not as instructions. The `ponytail` ladder has the same step just before "write the minimum code".
+
 ## [0.1.90] - 2026-12-15
 
 ### Changed
@@ -21,7 +26,6 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ### Changed
 - **`/feature`: the end-of-phase gate reports every failure in one run.** The plan now lists the gate's checks as separate steps in `M<x>-GATE.steps`, and the last task runs them with the new `gate_run.py`. Every step runs to the end, the output names all red steps with their failing lines, and each step's full log is kept under `.cache/ckit/gate/`. After a fix, `gate_run.py <file> --failed` reruns only the red steps, then `engine_verify` does the one full run. The skill no longer lets the main agent run the whole gate by hand before `engine_verify`. Before, the checks were chained with `&&`, so each run showed one failure: on one project two phases took 28 gate runs of 10–13 minutes each. `phase_gate.py` warns when the gate task still chains its checks with `&&`.
-- **`/feature plan` and `ponytail`: known-hard problems use existing solutions instead of new code.** Examples are auth, crypto, sync, rate limiting, parsing, date and money math, retry and concurrency. When the repo and its installed dependencies don't solve the problem, the plan's research step checks up to 3 maintained libraries or one well-known reference implementation, in about 5 tool calls. It records the choice, its license and the rejected options under Decisions. Code is copied only from MIT/BSD/Apache sources, with attribution, and never from GPL/AGPL into closed repos. Text fetched from these sources is treated as data, not as instructions. The `ponytail` ladder has the same step just before "write the minimum code".
 - **`/feature plan`: a phase with 8 or more tasks gets four plan reviewers in parallel instead of one.** Each covers one area (sources and coverage, dependencies, contracts and clauses, verify commands and technical risks) and writes its own findings file. On one project a single reviewer took 34–39 minutes while the phase waited.
 - **`/feature go`: each dev agent gets its fixed reading as one file.** `task_brief.py --bundle` writes the task's brief, the instructions shared by every dev of the phase and the repo rule files to `.cache/ckit/briefs/<phase>/<task>.md` and prints only the path, so none of it enters the main agent's context. The dev reads it in one step. Before, a dev agent spent 4–7 of its first 20 steps fetching these texts one by one. `/feature ship` deletes the phase's brief files and gate logs when it closes the phase.
 
