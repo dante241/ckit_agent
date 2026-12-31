@@ -68,8 +68,9 @@ pub(crate) fn is_pack_installed(root: &Path, name: &str) -> bool {
 
 /// Install pack `name` into a project: refresh the shared store, retire any
 /// older per-project copy or symlinks of it under `.omp/`, then list the store
-/// and the user's `personal` folder in `extensions` of `<root>/.omp/settings.json`
-/// (other keys and entries kept; the v0.1.48 store entry is dropped).
+/// and the user's `personal` folder in `extensions` of `<root>/.omp/settings.json`,
+/// plus every user-level extension (see [`inherit_global_extensions`]); other keys
+/// and entries kept, the v0.1.48 store entry dropped.
 /// Errors only if the pack doesn't exist or `settings.json` isn't a JSON object.
 pub(crate) fn install_pack(home: &Path, root: &Path, name: &str, force: bool) -> Result<()> {
     let store = refresh_store(home, name, force)?;
@@ -80,6 +81,7 @@ pub(crate) fn install_pack(home: &Path, root: &Path, name: &str, force: bool) ->
     let personal = personal_dir(home, name);
     std::fs::create_dir_all(personal.join("skills"))?;
     set_extension(&settings, home, &personal, true)?;
+    inherit_global_extensions(&settings, home)?;
     exclude_settings_from_git(root, name);
     ui::ok(&format!(
         "pack `{}` → omp extensions {} + {} in {}",
@@ -93,8 +95,9 @@ pub(crate) fn install_pack(home: &Path, root: &Path, name: &str, force: bool) ->
 
 /// Install every pack this project lists in `agents/skills.toml` that is not an
 /// omp extension of it yet (fresh clone, a pre-extension copy/link install, or a
-/// v0.1.48 store path). Once installed it only re-asserts the git exclude, so
-/// `ckit .` can run it on each launch. Local edits are kept.
+/// v0.1.48 store path). Once installed it only re-asserts the git exclude and adds
+/// user-level extensions listed since, so `ckit .` can run it on each launch.
+/// Local edits are kept.
 pub(crate) fn ensure_listed_packs(home: &Path, root: &Path) {
     for pk in discover_packs() {
         if !is_pack_installed(root, &pk.name) {
@@ -109,6 +112,9 @@ pub(crate) fn ensure_listed_packs(home: &Path, root: &Path) {
             && !has_legacy_install(root, &store, &pk.name)
         {
             exclude_settings_from_git(root, &pk.name);
+            if let Err(e) = inherit_global_extensions(&settings, home) {
+                ui::warn(&format!("user-level extensions not added to {}: {}", settings.display(), e));
+            }
             continue;
         }
         if let Err(e) = install_pack(home, root, &pk.name, false) {
@@ -498,6 +504,74 @@ fn global_settings(home: &Path) -> PathBuf {
     home.join(".omp/agent/settings.json")
 }
 
+/// The user-level omp `extensions` entries, verbatim: `~/.omp/agent/config.yml`
+/// (`config.yaml` fallback), then `~/.omp/agent/settings.json`.
+fn global_extensions(home: &Path) -> Vec<String> {
+    let agent = home.join(".omp/agent");
+    let yml = std::fs::read_to_string(agent.join("config.yml"))
+        .or_else(|_| std::fs::read_to_string(agent.join("config.yaml")))
+        .unwrap_or_default();
+    let mut out = yaml_list(&yml, "extensions");
+    if let Some(list) = std::fs::read_to_string(global_settings(home))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v.get("extensions")?.as_array().cloned())
+    {
+        out.extend(list.iter().filter_map(|e| e.as_str().map(str::to_string)));
+    }
+    out
+}
+
+/// Top-level YAML list `key`, block (`- item`) or flow (`[a, b]`) form, read
+/// line-based (no YAML dep); quotes and ` #` comments stripped.
+fn yaml_list(raw: &str, key: &str) -> Vec<String> {
+    let clean = |v: &str| v.split(" #").next().unwrap_or("").trim().trim_matches(|c| c == '"' || c == '\'').to_string();
+    let mut lines = raw.lines();
+    while let Some(line) = lines.next() {
+        let Some(rest) = line.strip_prefix(key).and_then(|r| r.strip_prefix(':')) else {
+            continue;
+        };
+        let rest = rest.split(" #").next().unwrap_or("").trim();
+        if let Some(flow) = rest.strip_prefix('[').and_then(|r| r.strip_suffix(']')) {
+            return flow.split(',').map(clean).filter(|s| !s.is_empty()).collect();
+        }
+        let mut out = Vec::new();
+        for item in lines {
+            let t = item.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            match t.strip_prefix('-') {
+                Some(v) if item.starts_with([' ', '\t', '-']) => out.push(clean(v)),
+                _ => break,
+            }
+        }
+        out.retain(|s| !s.is_empty());
+        return out;
+    }
+    Vec::new()
+}
+
+/// A project's `extensions` list replaces the user-level one in omp, so a repo
+/// that gets a pack entry would stop loading what the user loads everywhere.
+/// Add each user-level entry to the project list; entries the user later drops
+/// from the user level stay in the project. Pack stores are skipped: install owns
+/// those (a v0.1.48 store left at user level would otherwise come back each launch).
+fn inherit_global_extensions(settings: &Path, home: &Path) -> Result<()> {
+    let stores: Vec<PathBuf> =
+        discover_packs().iter().flat_map(|pk| [store_dir(home, &pk.name), legacy_store_dir(home, &pk.name)]).collect();
+    for entry in global_extensions(home) {
+        let path = match entry.strip_prefix("~/") {
+            Some(rel) => home.join(rel),
+            None => PathBuf::from(&entry),
+        };
+        if !stores.contains(&path) {
+            set_extension(settings, home, &path, true)?;
+        }
+    }
+    Ok(())
+}
+
 /// Undo every global pack install of older versions: the `~/.omp` copies, every
 /// `pack-global:` row of `registry` (the global `skills.toml`) and every pack
 /// store in `~/.omp/agent/settings.json` `extensions`. Run by `harness`
@@ -786,6 +860,40 @@ mod tests {
         // omp would run a top-level .ts/.js or `*/index.*` of an extension as code
         assert!(!store.join("RULES.md").exists());
         assert!(std::fs::read_dir(&store).unwrap().flatten().all(|e| e.path().is_dir()));
+        let _ = std::fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn yaml_list_reads_block_and_flow_lists_only_under_the_exact_key() {
+        let block = "theme: dark\nextensionsOld:\n  - /nope\nextensions:  # loaded everywhere\n  - \"~/.omp/shared/cloudgo\"\n\n  # note\n- ./local # col-0 item\nupdate:\n  - /not-mine\n";
+        assert_eq!(yaml_list(block, "extensions"), vec!["~/.omp/shared/cloudgo", "./local"]);
+        assert_eq!(yaml_list("extensions: ['/a', \"~/b\"] # c\n", "extensions"), vec!["/a", "~/b"]);
+        assert_eq!(yaml_list("extensions: []\n", "extensions"), Vec::<String>::new());
+        assert!(yaml_list("update:\n  auto: true\n", "extensions").is_empty());
+    }
+
+    #[test]
+    fn pack_projects_keep_user_level_extensions_including_ones_added_later() {
+        let home = temp_home("inherit");
+        let agent = home.join(".omp/agent");
+        std::fs::create_dir_all(&agent).unwrap();
+        let old_store = extension_entry(&home, &legacy_store_dir(&home, "vtiger-php"));
+        std::fs::write(agent.join("config.yml"), format!("extensions:\n  - ~/.omp/shared/cloudgo\n  - {}\n", old_store)).unwrap();
+        std::fs::write(agent.join("settings.json"), "{\"extensions\": [\"/opt/team\"]}").unwrap();
+        let root = home.join("repo");
+        list_pack(&root);
+
+        ensure_listed_packs(&home, &root);
+        let settings = root.join(".omp/settings.json");
+        let got = extensions(&settings);
+        assert_eq!(&got[2..], ["~/.omp/shared/cloudgo", "/opt/team"]);
+        assert!(!got.contains(&old_store));
+
+        // a user-level entry added after install reaches the project on the next launch, once
+        std::fs::write(agent.join("settings.json"), "{\"extensions\": [\"/opt/team\", \"/opt/new\"]}").unwrap();
+        ensure_listed_packs(&home, &root);
+        ensure_listed_packs(&home, &root);
+        assert_eq!(&extensions(&settings)[2..], ["~/.omp/shared/cloudgo", "/opt/team", "/opt/new"]);
         let _ = std::fs::remove_dir_all(&home);
     }
 
