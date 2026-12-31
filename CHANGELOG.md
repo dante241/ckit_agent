@@ -12,6 +12,11 @@ và redeploy — mục Changelog trên trang docs tự cập nhật (không sử
 
 ## [Unreleased]
 
+## [0.1.92] - 2026-12-31
+
+### Changed
+- **Packs: a repo that gets a pack keeps the omp extensions you load everywhere.** omp uses a project's `extensions` list instead of the user-level one, so installing a pack (which writes the project list) used to drop every extension listed in `~/.omp/agent/config.yml` or `~/.omp/agent/settings.json` from that repo. Pack install now copies those entries into the project list, and `ckit .` adds entries you list at user level later. Removing an entry at user level does not remove it from projects.
+
 ## [0.1.91] - 2026-12-18
 
 ### Changed
